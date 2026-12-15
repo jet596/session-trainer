@@ -1,0 +1,29 @@
+name: Add new sessions
+
+on:
+  schedule:
+    # 23:40 UTC = 6:40 pm New York in winter, 7:40 pm in summer: after both opens of the day are complete
+    - cron: '40 23 * * *'
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fetch new sessions from Yahoo Finance
+        run: python scripts/update_sessions.py sessions.json
+      - name: Commit if anything was added
+        run: |
+          if git diff --quiet sessions.json; then echo "No new sessions"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add sessions.json
+          git commit -m "Add new sessions"
+          git push

@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Session trainer</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#b8f5d0">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Trainer">
+<meta name="claude:search" content="A personal futures trading practice tool that replays the first 15 minutes of real NQ futures opens, in real time or faster, with the date and time hidden. The trader buys, sells and flattens on a candlestick chart, then sees the session revealed with entry and exit markers, a per-trade table and an automatic analysis. An automatic trading report tracks win rate, profit factor, expectancy, drawdown and an equity curve, with breakdowns by open, side, timing, hold time and mood. Similar to a bar replay simulator or an automatic trading journal.">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0c0b);--ink:light-dark(#0a0c0b,#f1f4f2);--mute:light-dark(#5d6661,#97a29c);--line:light-dark(#e3e7e4,#1f2522);--card:light-dark(#f5f7f6,#121614);--mint:#b8f5d0;--up:light-dark(#08844e,#5be39a);--down:light-dark(#cc3333,#ff6b6b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 16px;cursor:pointer;font-weight:600}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--up);outline-offset:2px}
+button:disabled{opacity:.4;cursor:not-allowed}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
+button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+@media(hover:none){.kbd{display:none}}
+.up{color:var(--up)}.down{color:var(--down)}.mute{color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+header{background:var(--mint);color:#0a0c0b}
+header .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;padding-block:max(14px,env(safe-area-inset-top)) 14px}
+@media(max-width:600px){header .wrap{gap:8px 18px}header h1{flex-basis:100%}.stat b{font-size:17px}}
+header h1{font-size:22px;margin-inline-end:auto}
+.stat{display:flex;flex-direction:column}
+.stat small{font-size:13px;opacity:.75}
+.stat b{font-family:"Space Grotesk",sans-serif;font-size:20px}
+</style>
+<header>
+  <div class="wrap">
+    <h1>Session trainer</h1>
+    <div class="stat"><small>Sessions played</small><b id="hn">0</b></div>
+    <div class="stat"><small>Total P&amp;L</small><b id="ht">$0</b></div>
+    <div class="stat"><small>Green sessions</small><b id="hw">–</b></div>
+    <div class="stat"><small>Avg per session</small><b id="ha">–</b></div>
+    <div class="stat"><small>Left in deck</small><b id="hd">–</b></div>
+  </div>
+</header>
+
+<style>
+.game{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;padding-block:20px}
+@media(max-width:900px){.game{grid-template-columns:minmax(0,1fr)}}
+.hud{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:10px}
+.hud div{background:var(--card);border-radius:10px;padding:8px 12px}
+.hud small{display:block;font-size:13px;color:var(--mute)}
+.hud b{font-family:"Space Grotesk",sans-serif;font-size:22px}
+@media(max-width:600px){.hud{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#chart{display:block;width:100%;height:480px;background:var(--card);border-radius:12px}
+@media(max-width:600px){#chart{height:340px}}
+.bar{height:8px;background:var(--line);border-radius:4px;margin-top:10px;overflow:hidden}
+.bar i{display:block;height:100%;width:0}
+#prog{background:var(--mute)}#risk{background:var(--down)}
+.barl{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-top:4px}
+.side{display:flex;flex-direction:column;gap:14px}
+.box{background:var(--card);border-radius:12px;padding:16px}
+.box h2{font-size:18px;margin-bottom:10px}
+.field{display:grid;gap:4px;margin-bottom:10px}
+.field label{font-size:13px;color:var(--mute)}
+select,input[type=number]{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;width:100%}
+#start{background:#0a0c0b;color:var(--mint);border-color:#0a0c0b;width:100%}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) #start{background:var(--mint);color:#0a0c0b}}
+:root[data-theme=dark] #start{background:var(--mint);color:#0a0c0b}
+.trade{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#buy{background:var(--up);color:#fff;border:0}
+#sell{background:var(--down);color:#fff;border:0}
+.keys{font-size:13px;color:var(--mute);margin:8px 0 0}
+/* on phones and narrow windows the trade controls dock to the bottom of the screen during a session */
+@media(max-width:900px){
+  body.live #tradebox{position:fixed;left:0;right:0;bottom:0;z-index:5;margin:0;border-radius:16px 16px 0 0;padding:12px max(16px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));box-shadow:0 -6px 24px rgba(0,0,0,.25);border-top:1px solid var(--line)}
+  body.live #tradebox h2,body.live #tradebox .keys{display:none}
+  body.live #tradebox .trade button{min-height:56px;font-size:18px}
+  body.live{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+  .side #tradebox{order:-1}
+}
+</style>
+<main class="wrap game">
+  <section>
+    <div class="hud">
+      <div><small>Session</small><b id="sname">Hidden</b></div>
+      <div><small>Price</small><b id="price">–</b></div>
+      <div><small>Position</small><b id="posv">Flat</b></div>
+      <div><small>Session P&amp;L</small><b id="rpnl">$0</b></div>
+    </div>
+    <canvas id="chart" aria-label="Candlestick chart of the current session"></canvas>
+    <div class="bar" aria-hidden="true"><i id="prog"></i></div>
+    <div class="barl"><span>Session progress</span><span id="progv">–</span></div>
+    <div class="bar" aria-hidden="true"><i id="risk"></i></div>
+    <div class="barl"><span>Max loss used</span><span id="riskv">$0</span></div>
+    <p class="keys">On the chart: ▲ long entry · ▼ short entry · ● exit. The dashed line joining them is green for a winner, red for a loser.</p>
+  </section>
+
+  <aside class="side">
+    <div class="box">
+      <h2>Setup</h2>
+      <div class="field"><label for="size">Size</label>
+        <select id="size"><option value="2">1 MNQ ($2/pt)</option><option value="10" selected>5 MNQ ($10/pt)</option><option value="20">1 NQ ($20/pt)</option></select></div>
+      <div class="field"><label for="maxl">Max loss per session ($)</label><input id="maxl" type="number" min="50" step="50" value="1000"></div>
+      <div class="field"><label for="speed">Replay speed</label>
+        <select id="speed"><option value="60" selected>Real time (15 min)</option><option value="30">2× (7.5 min)</option><option value="12">5× (3 min)</option><option value="4">Drill (1 min)</option></select></div>
+      <div class="field"><label for="ff">While you're flat</label>
+        <select id="ff"><option value="0">Same speed</option><option value="10" selected>Fast-forward 10×</option><option value="30">Fast-forward 30×</option></select></div>
+      <div class="field"><label for="which">Deal from</label>
+        <select id="which"><option value="" selected>Both opens (hidden)</option><option value="Morning">NY open only</option><option value="Evening">Evening open only</option></select></div>
+      <button id="start">Deal a random session</button>
+      <p class="keys">Each session is the first 15 minutes after the NY open (9:30) or the evening open (6pm). You see 3 hours of lead-in first. The date and which open it is stay hidden until it ends.</p>
+    </div>
+    <div class="box" id="tradebox">
+      <h2>Trade</h2>
+      <div class="trade">
+        <button id="buy" disabled>Buy</button>
+        <button id="sell" disabled>Sell</button>
+        <button id="flat" disabled>Flatten</button>
+      </div>
+      <div class="row" style="margin-top:8px;display:flex;gap:8px"><button id="pause" disabled style="flex:1">Pause</button><button id="skip" disabled style="flex:1">Skip 1 min</button></div>
+      <p class="keys"><span class="kbd">Keys: B buy · S sell · F flatten · P pause · K skip 1 min (only while flat) · Space deal · 1–6 log your state after a session. </span>Buying while short (or selling while long) closes the position.</p>
+    </div>
+  </aside>
+</main>
+
+<style>
+#result{background:#0a0c0b;color:#f1f4f2}
+#result .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;padding-block:28px}
+@media(max-width:800px){#result .wrap{grid-template-columns:minmax(0,1fr)}}
+#result h2{font-size:36px}
+#result .mute{color:#97a29c}
+#result th{color:#97a29c}
+#result th,#result td{border-color:#1f2522}
+#rbig{font-family:"Space Grotesk",sans-serif;font-size:52px;line-height:1;margin:10px 0}
+.rup{color:#5be39a}.rdown{color:#ff6b6b}
+#analysis{margin:0;padding-inline-start:20px;font-size:15px}
+#analysis li{margin:6px 0}
+#analysis b{color:var(--mint);font-weight:600}
+.full{grid-column:1/-1}
+.full h3{font-size:20px;margin-bottom:6px}
+.journal{border-top:1px solid #2a322e;padding-top:20px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.chips button{background:#121614;border-color:#2a322e;color:#f1f4f2;font-weight:500;padding:0 14px}
+.chips button[aria-pressed=true]{background:var(--mint);color:#0a0c0b;border-color:var(--mint)}
+#result button:focus-visible,#jnote:focus-visible{outline-color:#5be39a}
+#jnote{width:100%;min-height:72px;border-radius:10px;border:1px solid #2a322e;background:#121614;color:#f1f4f2;padding:10px 12px;font:16px/1.5 Inter,system-ui,sans-serif;resize:vertical}
+#jsaved{font-size:13px;color:#97a29c;margin:4px 0 0;min-height:20px}
+</style>
+<section id="result" hidden aria-live="polite">
+  <div class="wrap">
+    <div>
+      <p class="mute" id="reveal">Session over</p>
+      <h2 id="rhead">Session over</h2>
+      <p id="rbig">$0</p>
+      <p class="mute" id="rline"></p>
+    </div>
+    <div>
+      <h3 style="font-size:20px;margin-bottom:6px">Session analysis</h3>
+      <ul id="analysis"></ul>
+    </div>
+    <div class="full" id="ttable">
+      <h3>Trades</h3>
+      <table class="stack"><thead><tr><th>#</th><th>Side</th><th>Entry time (ET)</th><th>Held</th><th>Entry → exit</th><th>P&amp;L</th><th>Best open</th><th>Worst open</th></tr></thead><tbody id="tbody"></tbody></table>
+    </div>
+    <div class="full journal">
+      <h3 id="jl-mood">How did you feel?</h3>
+      <p class="mute" style="margin:0">The one thing the trainer can't measure. Tap one<span class="kbd"> or press 1–6</span>. Your report splits results by it.</p>
+      <div class="chips" role="group" aria-labelledby="jl-mood" data-f="mood"></div>
+      <label for="jnote" class="mute" style="font-size:13px;display:block;margin-bottom:6px">Note (optional)</label>
+      <textarea id="jnote" placeholder="Anything worth remembering about this one?"></textarea>
+      <p id="jsaved" aria-live="polite"></p>
+    </div>
+  </div>
+</section>
+
+<style>
+.stats{padding-block:28px}
+.stats h2{font-size:32px;margin-bottom:6px}
+.sub{font-size:22px;margin:28px 0 8px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}
+@media(max-width:700px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpis div{background:var(--card);border-radius:12px;padding:14px}
+.kpis small{display:block;color:var(--mute);font-size:13px}
+.kpis b{font-family:"Space Grotesk",sans-serif;font-size:26px;display:block}
+.kpis span{font-size:13px;color:var(--mute)}
+.eq{background:var(--card);border-radius:12px;padding:14px}
+.eq h3{font-size:18px}
+#eq{display:block;width:100%;height:200px;margin-top:8px}
+#insights{margin:0;padding-inline-start:20px;max-width:75ch}
+#insights li{margin:8px 0}
+#insights b{font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:start;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{color:var(--mute);font-weight:500;font-size:13px}
+tr.gh th{color:var(--ink);font-size:15px;font-weight:600;padding-top:20px}
+.foot{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;padding-block:20px 40px;color:var(--mute);font-size:13px}
+</style>
+<section class="wrap stats">
+  <h2>Your trading report</h2>
+  <p class="mute" style="margin:0">Built automatically from every trade you take. It fills in as you play.</p>
+  <div class="kpis" id="kpis"></div>
+  <div class="eq"><h3>Equity curve</h3><canvas id="eq" aria-label="Cumulative P&amp;L after each session"></canvas></div>
+  <h3 class="sub">What the numbers say</h3>
+  <ul id="insights"></ul>
+  <h3 class="sub">Breakdown by trade</h3>
+  <p class="mute" style="margin:0 0 10px">Profit factor is gross wins divided by gross losses. Above 1 makes money.</p>
+  <table class="stack"><thead><tr><th>Group</th><th>Trades</th><th>Win rate</th><th>P&amp;L</th><th>Avg per trade</th><th>Profit factor</th></tr></thead><tbody id="bbody"></tbody></table>
+  <h3 class="sub">Session log</h3>
+  <table class="stack">
+    <thead><tr><th>Session</th><th>Size</th><th>P&amp;L</th><th>Trades</th><th>Day type</th><th>Takeaway</th><th>State &amp; note</th><th>Chart</th></tr></thead>
+    <tbody id="hbody"><tr><td colspan="8" class="mute">No sessions yet. Deal one above.</td></tr></tbody>
+  </table>
+  <div class="foot">
+    <div><span id="dsrc">Real NQ futures 1-minute bars (Yahoo Finance). Moves inside each bar are estimated from its open, high, low and close, so fills are approximate. 0.25 pt slippage per side, no commissions.</span><br><b id="sync" style="font-weight:600">Your history is saved on this device. Export it to back it up or move it to another device.</b></div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px"><button id="exp">Export history</button><button id="imp">Import history</button><button id="reset">Reset stats</button></div>
+  </div>
+  <div id="impbox" class="box" hidden style="margin-bottom:16px">
+    <p style="margin-top:0">Import a history file exported from this app on another device, or paste what the Claude version's <b>Copy history for the app</b> button gave you. Sessions you already have are skipped.</p>
+    <div class="field"><label for="impfile">History file</label><input id="impfile" type="file" accept=".json,application/json"></div>
+    <div class="field"><label for="imptext">Or paste it here</label><textarea id="imptext" rows="4" style="width:100%;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;padding:10px;font:14px/1.4 ui-monospace,monospace"></textarea></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="impgo">Import</button><button id="impno">Cancel</button></div>
+    <p id="impmsg" class="mute" style="margin-bottom:0" aria-live="polite"></p>
+  </div>
+  <div id="confirm" class="box" hidden>
+    <p style="margin-top:0">Reset all stats and reshuffle the deck? This deletes every logged session on this device. It can't be undone, so export first if you want a copy.</p>
+    <div style="display:flex;gap:8px"><button id="yes">Yes, reset</button><button id="no">Cancel</button></div>
+  </div>
+</section>
+
+<script>
+{
+const SLIP = 0.25, TICKS = 60; // 60 price updates per 1-minute bar: one tick is one second of market time
+// estimated path inside a bar: open → nearer extreme → other extreme → close, with small wiggles kept inside the bar's range
+function barPath(b){
+  const [o, h, l, c] = b, legs = (h - o) < (o - l) ? [o, h, l, c] : [o, l, h, c], out = [];
+  const lens = [20, 20, 20];
+  for (let s = 0; s < 3; s++){
+    const a = legs[s], z = legs[s + 1], n = lens[s];
+    for (let i = 0; i < n; i++){
+      const f = (i + 1) / n;
+      let p = a + (z - a) * f;
+      if (i < n - 1) p += (Math.random() - 0.5) * Math.max(0.5, (h - l) * 0.15);
+      out.push(Math.max(l, Math.min(h, Math.round(p * 4) / 4)));
+    }
+  }
+  out[out.length - 1] = c;
+  out[0] = o;
+  return out;
+}
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = v => { const r = Math.round(v); return (r < 0 ? '−$' : '$') + Math.abs(r).toLocaleString(); };
+const sgn = v => v > 0 ? '+' : '';
+const pts = v => { const s = (Math.round(v * 4) / 4).toFixed(2).replace(/\.00$/, ''); return s + (s === '1' ? ' pt' : ' pts'); };
+const pct = v => Math.round(v * 100) + '%';
+const pfx = v => v === Infinity ? 'No losses' : v.toFixed(2);
+const dur = s => s < 60 ? s + 's' : Math.floor(s / 60) + 'm ' + String(s % 60).padStart(2, '0') + 's';
+// clock time of a tick inside a session (the session starts at 9:30 or 18:00 ET)
+const clock = (k, tick) => { const s = (k === 'Morning' ? 570 : 1080) * 60 + tick, H = Math.floor(s / 3600); return (H > 12 ? H - 12 : H) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+
+let SESS = [];
+const KEY = 'session-trainer-v2';
+let S;
+try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
+if (!S || !Array.isArray(S.hist)) S = {seen: [], hist: []};
+if (!Array.isArray(S.seen)) S.seen = [];
+// everything is saved on this device; Export/Import moves it between devices
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const newKey = () => 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+// every session gets a stable key and a timestamp, so imports can skip sessions already here
+{ let ch = false; const base = Date.now(); S.hist.forEach((h, i) => { if (!h.key){ h.key = newKey() + i; ch = true; } if (!h.ts){ h.ts = base - (i + 1) * 1000; ch = true; } }); if (ch) save(); }
+// the analysis is stored as HTML: allow only its own list and bold tags back in
+const safeA = a => esc(a).replace(/&lt;(\/?)(li|b)&gt;/g, '<$1$2>');
+
+let G = null, raf = 0, prev = 0, EQ = [0];
+const MOODS = ['Calm', 'Confident', 'Hesitant', 'FOMO', 'Revenge', 'Bored'];
+let JH = null; // the log entry the state and note belong to
+
+// a saved trade: [dir, entry bar, entry price, exit bar, exit price, P&L, best open pts, worst open pts, entry tick, exit tick]
+const tradeOf = (t, h) => ({d: t[0], eb: t[1], ep: t[2], xb: t[3], xp: t[4], pnl: t[5], mfe: t[6], mae: t[7], ek: t[8] ?? t[1] * TICKS, xk: t[9] ?? t[3] * TICKS, h});
+
+function deal(){
+  if (!SESS.length || (G && G.run)) return;
+  // deal an unseen session (by date and open, so days added by the daily update join the deck)
+  const set = deckSet(), seen = new Set(S.seen);
+  let pool = set.filter(s => !seen.has(sid(s)));
+  if (!pool.length){ const ids = new Set(set.map(sid)); S.seen = S.seen.filter(x => !ids.has(x)); pool = set; }
+  const s = pool[Math.floor(Math.random() * pool.length)], idx = SESS.indexOf(s);
+  S.seen.push(sid(s)); save();
+  const path = [];
+  for (const b of s.b) for (const p of barPath(b)) path.push(p);
+  G = {s, idx, path, k: 0, acc: 0, pos: 0, entry: 0, real: 0, out: false, run: true, paused: false,
+       pv: +$('size').value, max: Math.max(50, +$('maxl').value || 1000), log: [], tr: null,
+       sizeLabel: $('size').selectedOptions[0].textContent.split(' (')[0]};
+  $('result').hidden = true; JH = null;
+  $('sname').textContent = 'Hidden';
+  buttons(); stats(); prev = performance.now(); wake(true);
+  if (matchMedia('(max-width: 900px)').matches) document.querySelector('.game').scrollIntoView({block: 'start'});
+  cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
+}
+const sid = s => s.d + '|' + s.k;
+const deckSet = () => { const w = $('which').value; return SESS.filter(s => !w || s.k === w); };
+function deckLeft(){ const set = deckSet(), seen = new Set(S.seen), n = set.filter(s => !seen.has(sid(s))).length; return (n || set.length) + ' of ' + set.length; }
+// keep the screen on during a session, and pause if the app goes to the background
+let lock = null;
+async function wake(on){
+  try {
+    if (on && !lock && 'wakeLock' in navigator){ lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); }
+    else if (!on && lock){ const l = lock; lock = null; await l.release(); }
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden' && G && G.run && !G.paused){ G.paused = true; buttons(); }
+  if (document.visibilityState === 'visible' && G && G.run) wake(true);
+});
+const bar = () => Math.floor(G.k / TICKS);
+const cur = () => G.path[Math.min(G.k, G.path.length - 1)];
+const equity = () => G.real + (G.pos ? (cur() - G.entry) * G.pos * G.pv : 0);
+
+function closeTrade(p, stopped){
+  const tr = G.tr;
+  G.real += (p - G.entry) * G.pos * G.pv - SLIP * G.pv; G.pos = 0;
+  if (tr){ tr.xb = bar(); tr.xk = G.k; tr.xp = p; tr.pts = (p - tr.ep) * tr.d; tr.pnl = tr.pts * G.pv - 2 * SLIP * G.pv; tr.stopped = stopped; G.log.push(tr); G.tr = null; }
+}
+function act(d){
+  if (!G || !G.run || G.out || G.paused) return;
+  const p = cur();
+  if (G.pos && (d === 0 || d === -G.pos)) closeTrade(p, false);
+  else if (!G.pos && d){ G.pos = d; G.entry = p; G.real -= SLIP * G.pv; G.tr = {d, eb: bar(), ek: G.k, ep: p, mfe: 0, mae: 0}; }
+  buttons(); hud(); draw();
+}
+function skip(){
+  if (!G || !G.run || G.pos || G.paused || G.out) return;
+  G.k = Math.min(G.path.length - 1, G.k + TICKS);
+  G.acc = 0; hud(); draw();
+}
+
+function loop(now){
+  if (!G || !G.run) return;
+  if (!G.paused){
+    const base = +$('speed').value, ff = +$('ff').value;
+    const per = (G.pos || !ff ? base : Math.min(base, 60 / ff)) / TICKS;
+    G.acc += Math.min(0.25, (now - prev) / 1000); // a long gap between frames never fast-forwards the session
+    while (G.acc >= per && G.k < G.path.length - 1){
+      G.acc -= per; G.k++;
+      if (G.tr){ const u = (cur() - G.tr.ep) * G.tr.d; if (u > G.tr.mfe) G.tr.mfe = u; if (u < G.tr.mae) G.tr.mae = u; }
+      if (!G.out && equity() <= -G.max){ closeTrade(cur(), true); G.real = -G.max; G.out = true; break; }
+    }
+  }
+  prev = now;
+  hud(); draw();
+  if (G.out || G.k >= G.path.length - 1) return finish();
+  raf = requestAnimationFrame(loop);
+}
+
+function analyze(pnl){
+  const b = G.s.b, o = b[0][0], c = b[b.length - 1][3];
+  let hi = -Infinity, lo = Infinity; for (const x of b){ hi = Math.max(hi, x[1]); lo = Math.min(lo, x[2]); }
+  const net = c - o, range = hi - lo, type = Math.abs(net) / range >= 0.5 ? 'Trend' : 'Chop';
+  const L = G.log, out = [];
+  out.push('The session moved <b>' + (net >= 0 ? '+' : '−') + pts(Math.abs(net)) + '</b> open to close inside a ' + pts(range) + ' range: a ' + type.toLowerCase() + ' session.');
+  let take = '';
+  if (!L.length){ out.push('No trades. Sitting out can be the right call, but you only learn from the sessions you trade.'); take = 'No trades'; }
+  else {
+    const wins = L.filter(t => t.pnl > 0), losses = L.filter(t => t.pnl <= 0);
+    const withT = L.filter(t => t.d === Math.sign(net)).length;
+    out.push('<b>' + L.length + ' trade' + (L.length > 1 ? 's' : '') + '</b>: ' + wins.length + ' won, ' + losses.length + ' lost. ' + withT + ' of ' + L.length + ' went with the session\'s direction (' + (net > 0 ? 'up' : 'down') + ').');
+    const best = L.reduce((a, t) => a + Math.max(0, t.mfe), 0);
+    const kept = L.reduce((a, t) => a + Math.max(0, Math.min(t.pts, t.mfe)), 0);
+    const leak = best - kept > best * 0.6 && best - kept >= 10;
+    if (best >= 2) out.push('At their best, your trades were up <b>' + pts(best) + '</b> combined. You kept ' + pts(kept) + (leak ? ', so most of the open profit leaked out before your exits.' : '.'));
+    const heat = Math.min(...L.map(t => t.mae));
+    if (heat < 0) out.push('Worst drawdown inside a single trade: <b>' + pts(-heat) + '</b> (' + money(-heat * G.pv) + ').');
+    let slow = false;
+    if (wins.length && losses.length){
+      const hw = wins.reduce((a, t) => a + t.xk - t.ek, 0) / wins.length, hl = losses.reduce((a, t) => a + t.xk - t.ek, 0) / losses.length;
+      slow = hl > hw * 1.3;
+      out.push(slow ? 'You held losers (' + dur(Math.round(hl)) + ' avg) longer than winners (' + dur(Math.round(hw)) + '). Cutting losers faster is the quickest fix.' : 'You cut losers (' + dur(Math.round(hl)) + ' avg) at least as fast as you held winners (' + dur(Math.round(hw)) + '). That\'s the right way around.');
+    }
+    let rev = 0; for (let k = 1; k < L.length; k++) if (L[k - 1].pnl < 0 && L[k].ek - L[k - 1].xk <= 120) rev++;
+    if (rev) out.push('<b>' + rev + ' re-entr' + (rev > 1 ? 'ies' : 'y') + '</b> within 2 minutes of a losing exit. Fast re-entries after a loss are often tilt.');
+    out.push('First entry came ' + dur(L[0].ek) + ' into the session.');
+    if (L.length >= 8) out.push('Slippage alone cost ' + money(L.length * 2 * SLIP * G.pv) + ' over ' + L.length + ' trades.');
+    if (G.out) out.push('Max loss ended your session ' + (b.length - 1 - L[L.length - 1].xb) + ' minutes early.');
+    take = G.out ? 'Max loss hit' : rev ? 'Re-entered after a loss' : leak ? 'Gave back open profit' : slow ? 'Held losers too long' : pnl > 0 ? 'Clean session' : 'Small loss, controlled';
+  }
+  return {html: out.map(x => '<li>' + x + '</li>').join(''), take, type, dir: Math.sign(net)};
+}
+
+function finish(){
+  if (G.pos){ G.paused = false; act(0); }
+  G.run = false; wake(false);
+  const pnl = Math.round(G.out ? -G.max : G.real);
+  const an = analyze(pnl);
+  const d = new Date(G.s.d + 'T12:00:00');
+  const when = d.toLocaleDateString([], {weekday: 'short', month: 'short', day: 'numeric'});
+  const rec = {key: newKey(), ts: Date.now(), id: G.s.d + '|' + G.s.k, i: G.idx, k: G.s.k, when, size: G.sizeLabel, pv: G.pv, mx: G.max, pnl, n: G.log.length, type: an.type, dir: an.dir, take: an.take, out: G.out, a: an.html,
+    t: G.log.map(t => [t.d, t.eb, t.ep, t.xb, t.xp, Math.round(t.pnl), t.mfe, t.mae, t.ek, t.xk]), j: {}};
+  S.hist.unshift(rec);
+  S.hist = S.hist.slice(0, 1000); save();
+  $('sname').textContent = G.s.k === 'Morning' ? 'NY open' : 'Evening open';
+  showResult(rec);
+  buttons(); stats(); draw();
+  $('result').scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+
+function showResult(h){
+  const name = h.k === 'Morning' ? 'NY open' : 'Evening open';
+  $('reveal').textContent = name + ' · ' + h.when + ' · ' + (h.k === 'Morning' ? '9:30–9:45 AM' : '6:00–6:15 PM') + ' ET';
+  $('rhead').textContent = h.out ? 'Max loss hit' : h.pnl > 0 ? 'Green session' : h.pnl === 0 ? 'Flat session' : 'Red session';
+  const big = $('rbig'); big.textContent = sgn(h.pnl) + money(h.pnl); big.className = h.pnl >= 0 ? 'rup' : 'rdown';
+  $('rline').textContent = h.n + ' trade' + (h.n === 1 ? '' : 's') + ' at ' + h.size + ' · ' + h.type + ' session';
+  $('analysis').innerHTML = h.a ? safeA(h.a) : '<li>This session was played before the analysis was saved with the log, so only its result is shown.</li>';
+  const T = (h.t || []).map(t => tradeOf(t, h));
+  $('ttable').hidden = !T.length;
+  $('tbody').innerHTML = T.map((t, i) => '<tr><td>' + (i + 1) + '</td><td class="' + (t.d > 0 ? 'rup' : 'rdown') + '">' + (t.d > 0 ? 'Long' : 'Short') + '</td><td>' + clock(h.k, t.ek) + '</td><td>' + dur(t.xk - t.ek) + '</td><td>' + (+t.ep).toFixed(2) + ' → ' + (+t.xp).toFixed(2) + '</td><td class="' + (t.pnl > 0 ? 'rup' : 'rdown') + '">' + sgn(t.pnl) + money(t.pnl) + '</td><td>' + (t.mfe == null ? '–' : '+' + pts(t.mfe)) + '</td><td>' + (t.mae == null ? '–' : t.mae < 0 ? '−' + pts(-t.mae) : pts(0)) + '</td></tr>').join('');
+  JH = h; jshow();
+  $('result').hidden = false;
+}
+// reopen a logged session: full chart with its trades marked, plus its analysis, trades and state
+function review(h){
+  if (G && G.run) return;
+  const s = h.id ? SESS.find(x => x.d + '|' + x.k === h.id) : (SESS[h.i] && SESS[h.i].k === h.k ? SESS[h.i] : null);
+  showResult(h);
+  if (!s){ $('analysis').insertAdjacentHTML('beforeend', '<li>This session is no longer in the data set, so its chart can\'t be shown.</li>'); return; }
+  const path = []; for (const b of s.b) for (const p of barPath(b)) path.push(p);
+  G = {s, idx: SESS.indexOf(s), path, k: path.length - 1, acc: 0, pos: 0, entry: 0, real: h.pnl, out: !!h.out, run: false, paused: false,
+       pv: h.pv, max: h.mx || 1000, tr: null, sizeLabel: h.size, log: (h.t || []).map(t => tradeOf(t, h))};
+  $('sname').textContent = 'Review';
+  buttons(); hud(); draw();
+  document.querySelector('.game').scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+function jshow(){
+  const j = (JH && JH.j) || {};
+  for (const b of document.querySelectorAll('.chips button')) b.setAttribute('aria-pressed', j.mood === b.dataset.v);
+  $('jnote').value = j.note || '';
+  $('jsaved').textContent = '';
+}
+function setMood(v){
+  if (!JH) return;
+  JH.j = JH.j || {};
+  JH.j.mood = JH.j.mood === v ? '' : v;
+  save(); jshow(); stats(); $('jsaved').textContent = 'Saved';
+}
+
+
+function buttons(){
+  const live = G && G.run;
+  document.body.classList.toggle('live', !!live);
+  $('start').disabled = !!live || !SESS.length;
+  for (const id of ['buy', 'sell', 'flat']) $(id).disabled = !live || G.out || G.paused;
+  $('pause').disabled = !live;
+  $('skip').disabled = !live || !!G.pos || G.paused || G.out;
+  $('pause').textContent = live && G.paused ? 'Resume' : 'Pause';
+  for (const id of ['size', 'maxl']) $(id).disabled = !!live;
+}
+function hud(){
+  if (!G) return;
+  const p = cur();
+  $('price').textContent = p.toFixed(2);
+  const pv = $('posv');
+  pv.textContent = G.out ? 'Out' : G.pos ? (G.pos > 0 ? 'Long @ ' : 'Short @ ') + G.entry.toFixed(2) : 'Flat';
+  pv.className = G.pos > 0 ? 'up' : G.pos < 0 ? 'down' : '';
+  const e = G.out ? -G.max : equity();
+  const r = $('rpnl'); r.textContent = sgn(e) + money(e); r.className = e >= 0 ? 'up' : 'down';
+  const prog = G.k / (G.path.length - 1);
+  $('prog').style.width = (prog * 100) + '%';
+  $('progv').textContent = Math.round(prog * 100) + '%';
+  const used = Math.max(0, Math.min(1, -e / G.max));
+  $('risk').style.width = (used * 100) + '%';
+  $('riskv').textContent = money(Math.max(0, -e)) + ' of ' + money(G.max);
+}
+
+// ---------- automatic report ----------
+function summ(T){
+  let gw = 0, gl = 0, w = 0;
+  for (const t of T){ if (t.pnl > 0){ gw += t.pnl; w++; } else gl -= t.pnl; }
+  const n = T.length, l = n - w;
+  return {n, w, l, win: n ? w / n : 0, pnl: gw - gl, avg: n ? (gw - gl) / n : 0, aw: w ? gw / w : 0, al: l ? gl / l : 0, pf: gl ? gw / gl : gw ? Infinity : 0};
+}
+// each group: name, how to bucket a trade, bucket order
+const BK = [
+  ['Open', t => t.h.k === 'Morning' ? 'NY open' : 'Evening open', ['NY open', 'Evening open']],
+  ['Day type', t => t.h.type, ['Trend', 'Chop']],
+  ['Side', t => t.d > 0 ? 'Long' : 'Short', ['Long', 'Short']],
+  ['Session direction', t => t.h.dir ? (t.d === t.h.dir ? 'With the session' : 'Against the session') : null, ['With the session', 'Against the session']],
+  ['Entry time', t => t.ek < 180 ? 'First 3 min' : t.ek < 360 ? 'Minutes 3–6' : t.ek < 600 ? 'Minutes 6–10' : 'Minutes 10–15', ['First 3 min', 'Minutes 3–6', 'Minutes 6–10', 'Minutes 10–15']],
+  ['Hold time', t => { const s = t.xk - t.ek; return s < 30 ? 'Under 30s' : s < 120 ? '30s–2 min' : s < 300 ? '2–5 min' : '5 min or more'; }, ['Under 30s', '30s–2 min', '2–5 min', '5 min or more']],
+  ['After a loss', t => t.re ? 'Within 2 min of a losing exit' : 'Other entries', ['Within 2 min of a losing exit', 'Other entries']],
+  ['State', t => (t.h.j && t.h.j.mood) || null, MOODS]
+];
+function allTrades(){
+  const T = [];
+  for (const h of S.hist) if (h.t) h.t.forEach((x, i) => {
+    const t = tradeOf(x, h);
+    if (i){ const p = tradeOf(h.t[i - 1], h); t.re = p.pnl < 0 && t.ek - p.xk <= 120; }
+    T.push(t);
+  });
+  return T;
+}
+function insights(T, A){
+  if (A.n < 5) return ['Insights start after 5 trades. You have ' + A.n + ' so far.'];
+  const out = [];
+  out.push('You win <b>' + pct(A.win) + '</b> of your trades, and your average win is ' + (A.al ? '<b>' + (A.aw / A.al).toFixed(1) + '×</b> your average loss' : 'unmatched by any loss yet') + '. That works out to <b>' + sgn(A.avg) + money(A.avg) + '</b> per trade.');
+  const B = [];
+  for (const [g, f, ord] of BK) for (const k of ord){ const x = T.filter(t => f(t) === k); if (x.length >= 3 && x.length < T.length) B.push({g, k, s: summ(x)}); }
+  if (B.length > 1){
+    B.sort((a, b) => b.s.avg - a.s.avg);
+    const hi = B[0], lo = B[B.length - 1];
+    if (hi.s.avg > 0) out.push('Strongest spot: <b>' + esc(hi.k) + '</b> (' + esc(hi.g.toLowerCase()) + '), ' + sgn(hi.s.avg) + money(hi.s.avg) + ' per trade over ' + hi.s.n + ' trades.');
+    if (lo.s.avg < 0) out.push('Weakest spot: <b>' + esc(lo.k) + '</b> (' + esc(lo.g.toLowerCase()) + '), ' + money(lo.s.avg) + ' per trade over ' + lo.s.n + ' trades. Skipping these would have saved ' + money(-lo.s.pnl) + '.');
+  }
+  const W = T.filter(t => t.pnl > 0), L = T.filter(t => t.pnl <= 0);
+  if (W.length >= 2 && L.length >= 2){
+    const hw = Math.round(W.reduce((a, t) => a + t.xk - t.ek, 0) / W.length), hl = Math.round(L.reduce((a, t) => a + t.xk - t.ek, 0) / L.length);
+    out.push(hl > hw * 1.3 ? 'You hold losers longer than winners (' + dur(hl) + ' vs ' + dur(hw) + ' on average). Cutting losers sooner is the quickest fix.' : 'You hold winners at least as long as losers (' + dur(hw) + ' vs ' + dur(hl) + ' on average). That\'s the right way round.');
+  }
+  const M = T.filter(t => t.mfe != null && t.mfe > 0);
+  if (M.length >= 3){
+    const best = M.reduce((a, t) => a + t.mfe, 0), kept = M.reduce((a, t) => a + Math.max(0, Math.min((t.xp - t.ep) * t.d, t.mfe)), 0);
+    out.push('Your trades reached <b>' + pts(best) + '</b> of open profit in total and you kept <b>' + pct(kept / best) + '</b> of it' + (kept / best < 0.4 ? '. Most of the move is leaking out before your exits.' : '.'));
+  }
+  const R = T.filter(t => t.re);
+  if (R.length >= 2){ const s = summ(R); out.push('<b>' + R.length + ' trades</b> came within 2 minutes of a losing exit, for ' + sgn(s.pnl) + money(s.pnl) + ' in total.'); }
+  return out;
+}
+function stats(){
+  const H = S.hist, n = H.length, tot = H.reduce((a, h) => a + h.pnl, 0), w = H.filter(h => h.pnl > 0).length;
+  $('hn').textContent = n;
+  const ht = $('ht'); ht.textContent = sgn(tot) + money(tot);
+  $('hw').textContent = n ? pct(w / n) : '–';
+  $('ha').textContent = n ? sgn(tot / n) + money(tot / n) : '–';
+  $('hd').textContent = SESS.length ? deckLeft() : '–';
+  const T = allTrades(), A = summ(T);
+  // equity curve and drawdown, oldest session first
+  let run = 0, peak = 0, dd = 0; EQ = [0];
+  for (const h of H.slice().reverse()){ run += h.pnl; EQ.push(run); peak = Math.max(peak, run); dd = Math.max(dd, peak - run); }
+  const K = [
+    ['Net P&L', n ? sgn(tot) + money(tot) : '–', n ? n + ' session' + (n === 1 ? '' : 's') : 'No sessions yet', n ? (tot >= 0 ? 'up' : 'down') : 'mute'],
+    ['Trade win rate', A.n ? pct(A.win) : '–', A.n ? A.w + ' of ' + A.n + ' trades' : 'No trades yet'],
+    ['Profit factor', A.n ? pfx(A.pf) : '–', 'Gross wins ÷ gross losses', A.n ? (A.pf >= 1 ? 'up' : 'down') : 'mute'],
+    ['Expectancy', A.n ? sgn(A.avg) + money(A.avg) : '–', 'Average P&L per trade', A.n ? (A.avg >= 0 ? 'up' : 'down') : 'mute'],
+    ['Average win', A.w ? money(A.aw) : '–', A.w ? A.w + ' winners' : 'No winners yet', A.w ? 'up' : 'mute'],
+    ['Average loss', A.l ? money(-A.al) : '–', A.l ? A.l + ' losers' : 'No losers yet', A.l ? 'down' : 'mute'],
+    ['Max drawdown', n ? (dd ? money(-dd) : '$0') : '–', 'Peak to trough, by session', dd ? 'down' : 'mute'],
+    ['Green sessions', n ? pct(w / n) : '–', n ? w + ' of ' + n : 'No sessions yet']
+  ];
+  $('kpis').innerHTML = K.map(([a, b, c, cl]) => '<div><small>' + a + '</small><b class="' + (cl || '') + '">' + b + '</b><span>' + c + '</span></div>').join('');
+  $('insights').innerHTML = insights(T, A).map(x => '<li>' + x + '</li>').join('');
+  const rows = [];
+  for (const [g, f, ord] of BK){
+    const part = [];
+    for (const k of ord){
+      const x = T.filter(t => f(t) === k); if (!x.length) continue;
+      const s = summ(x);
+      part.push('<tr><td>' + esc(k) + '</td><td>' + s.n + '</td><td>' + pct(s.win) + '</td><td class="' + (s.pnl >= 0 ? 'up' : 'down') + '">' + sgn(s.pnl) + money(s.pnl) + '</td><td>' + sgn(s.avg) + money(s.avg) + '</td><td>' + pfx(s.pf) + '</td></tr>');
+    }
+    if (part.length) rows.push('<tr class="gh"><th colspan="6">' + esc(g) + '</th></tr>' + part.join(''));
+  }
+  $('bbody').innerHTML = rows.join('') || '<tr><td colspan="6" class="mute">Take a few trades and the breakdown fills in.</td></tr>';
+  const live = !!(G && G.run);
+  $('hbody').innerHTML = n ? H.map((h, i) => {
+    const j = h.j || {}, note = j.note ? (j.note.length > 90 ? j.note.slice(0, 90) + '…' : j.note) : '';
+    return '<tr><td>' + esc((h.k === 'Morning' ? 'NY open' : 'Evening open') + ', ' + h.when) + '</td><td>' + esc(h.size) + '</td><td class="' + (h.pnl >= 0 ? 'up' : 'down') + '">' + sgn(h.pnl) + money(h.pnl) + '</td><td>' + esc(h.n) + '</td><td>' + esc(h.type) + '</td><td>' + esc(h.take) + '</td><td>' + esc(j.mood || '') + (note ? (j.mood ? '<br>' : '') + '<span class="mute">' + esc(note) + '</span>' : '') + '</td><td><button type="button" class="rv" data-h="' + i + '"' + (live || !SESS.length ? ' disabled' : '') + '>Review</button></td></tr>';
+  }).join('') : '<tr><td colspan="8" class="mute">No sessions yet. Deal one above.</td></tr>';
+  drawEq();
+}
+
+// ---------- equity curve ----------
+const ev = $('eq'), ex = ev.getContext('2d');
+function drawEq(){
+  const w = ev.clientWidth, h = ev.clientHeight, dpr = window.devicePixelRatio || 1;
+  if (!w) return;
+  if (ev.width !== Math.round(w * dpr) || ev.height !== Math.round(h * dpr)){ ev.width = Math.round(w * dpr); ev.height = Math.round(h * dpr); }
+  ex.setTransform(dpr, 0, 0, dpr, 0, 0); ex.clearRect(0, 0, w, h);
+  const mute = getComputedStyle($('progv')).color, up = getComputedStyle($('buy')).backgroundColor, dn = getComputedStyle($('sell')).backgroundColor;
+  ex.font = '12px Inter, sans-serif';
+  if (EQ.length < 2){ ex.fillStyle = mute; ex.textAlign = 'center'; ex.fillText('Your equity curve appears after your first session.', w / 2, h / 2); ex.textAlign = 'left'; return; }
+  let hi = Math.max(0, ...EQ), lo = Math.min(0, ...EQ); if (hi === lo) hi += 1;
+  const R = 80, x = i => 4 + i / (EQ.length - 1) * (w - R - 8), y = v => 10 + (hi - v) / (hi - lo) * (h - 20);
+  ex.strokeStyle = mute; ex.globalAlpha = .5; ex.setLineDash([4, 4]);
+  ex.beginPath(); ex.moveTo(0, y(0)); ex.lineTo(w - R, y(0)); ex.stroke(); ex.setLineDash([]); ex.globalAlpha = 1;
+  const last = EQ[EQ.length - 1], c = last >= 0 ? up : dn;
+  ex.strokeStyle = c; ex.lineWidth = 2; ex.lineJoin = 'round';
+  ex.beginPath(); EQ.forEach((v, i) => i ? ex.lineTo(x(i), y(v)) : ex.moveTo(x(i), y(v))); ex.stroke(); ex.lineWidth = 1;
+  ex.fillStyle = c; ex.beginPath(); ex.arc(x(EQ.length - 1), y(last), 3.5, 0, 7); ex.fill();
+  ex.fillText(sgn(last) + money(last), w - R + 6, Math.min(h - 4, Math.max(12, y(last) + 4)));
+  if (Math.abs(y(last) - y(0)) > 16){ ex.fillStyle = mute; ex.fillText('$0', w - R + 6, y(0) + 4); }
+}
+
+// ---------- chart ----------
+const cv = $('chart'), cx = cv.getContext('2d');
+function draw(){
+  const w = cv.clientWidth, h = cv.clientHeight, dpr = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)){ cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const cs = getComputedStyle(document.body), mute = getComputedStyle($('progv')).color;
+  const up = getComputedStyle($('buy')).backgroundColor, dn = getComputedStyle($('sell')).backgroundColor;
+  cx.clearRect(0, 0, w, h);
+  cx.font = '12px Inter, sans-serif';
+  if (!G){
+    cx.fillStyle = mute; cx.textAlign = 'center';
+    cx.fillText(SESS.length ? 'Press "Deal a random session" or Space.' : 'Loading sessions…', w / 2, h / 2);
+    cx.textAlign = 'left';
+    return;
+  }
+  // assemble visible bars: context + played session bars (last one forming)
+  const nb = bar(), within = G.k % TICKS;
+  const sb = G.s.b.slice(0, nb).map(x => x.slice());
+  const fb = G.s.b[Math.min(nb, G.s.b.length - 1)];
+  if (nb < G.s.b.length){
+    const seg = G.path.slice(nb * TICKS, nb * TICKS + within + 1);
+    sb.push([seg[0], Math.max(...seg), Math.min(...seg), seg[seg.length - 1], Math.round(fb[4] * (within + 1) / TICKS)]);
+  }
+  const all = G.s.c.map(x => ({x, ctx: true})).concat(sb.map(x => ({x, ctx: false})));
+  const right = 70, volH = Math.min(70, h * 0.15);
+  // live: as much lead-in as fits; after the session or in review: zoom to the session plus 30 min of lead-in
+  const n = G.run ? Math.max(60, Math.min(all.length, Math.floor((w - right - 8) / 4))) : Math.min(all.length, G.s.b.length + 30);
+  const vis = all.slice(-n);
+  let hi = -Infinity, lo = Infinity, vmax = 1;
+  for (const v of vis){ hi = Math.max(hi, v.x[1]); lo = Math.min(lo, v.x[2]); vmax = Math.max(vmax, v.x[4]); }
+  if (G.pos){ hi = Math.max(hi, G.entry); lo = Math.min(lo, G.entry); }
+  const pad = (hi - lo) * 0.06 + 2; hi += pad; lo -= pad;
+  const cw = (w - right - 8) / n, ph = h - volH - 20;
+  const y = v => 10 + (hi - v) / (hi - lo) * ph;
+  // grid
+  const raw = (hi - lo) / 6, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = mag * ([1, 2, 2.5, 5, 10].find(k => mag * k >= raw) || 10);
+  cx.strokeStyle = mute; cx.fillStyle = mute; cx.lineWidth = 1;
+  for (let v = Math.ceil(lo / step) * step; v < hi; v += step){
+    cx.globalAlpha = .15; cx.beginPath(); cx.moveTo(0, y(v)); cx.lineTo(w - right, y(v)); cx.stroke();
+    cx.globalAlpha = .9; cx.fillText(v.toFixed(2), w - right + 6, y(v) + 4);
+  }
+  cx.globalAlpha = 1;
+  // session start marker
+  const si = vis.findIndex(v => !v.ctx);
+  if (si > 0){ const x = 4 + si * cw; cx.strokeStyle = mute; cx.setLineDash([4, 4]); cx.beginPath(); cx.moveTo(x, 0); cx.lineTo(x, h); cx.stroke(); cx.setLineDash([]); cx.fillText('Session start', x + 4, 14); }
+  vis.forEach((v, k) => {
+    const [o, hh, ll, c, vol] = v.x, x = 4 + k * cw + cw / 2, isUp = c >= o;
+    cx.strokeStyle = cx.fillStyle = isUp ? up : dn;
+    cx.globalAlpha = v.ctx ? .4 : 1;
+    cx.beginPath(); cx.moveTo(x, y(hh)); cx.lineTo(x, y(ll)); cx.stroke();
+    const bw = Math.max(1, cw * .7), top = y(Math.max(o, c)), bh = Math.max(1, Math.abs(y(o) - y(c)));
+    cx.fillRect(x - bw / 2, top, bw, bh);
+    cx.globalAlpha = v.ctx ? .2 : .45;
+    const vh = vol / vmax * volH; cx.fillRect(x - bw / 2, h - 4 - vh, bw, vh);
+  });
+  cx.globalAlpha = 1;
+  // trade markers: ▲/▼ at entry, ● at exit, dashed line coloured by result
+  const base = G.s.c.length - (all.length - vis.length), bg = getComputedStyle(cv).backgroundColor;
+  const xAt = b => 4 + (base + b) * cw + cw / 2;
+  const TR = G.tr ? G.log.concat([Object.assign({open: true}, G.tr)]) : G.log;
+  for (const t of TR){
+    const xe = xAt(t.eb), ye = y(t.ep);
+    if (!t.open){
+      const xx = xAt(t.xb), yx = y(t.xp), c = t.pnl > 0 ? up : dn;
+      cx.strokeStyle = c; cx.lineWidth = 1.5; cx.setLineDash([4, 3]);
+      cx.beginPath(); cx.moveTo(xe, ye); cx.lineTo(xx, yx); cx.stroke(); cx.setLineDash([]);
+      cx.fillStyle = bg; cx.lineWidth = 2; cx.beginPath(); cx.arc(xx, yx, 4.5, 0, 7); cx.fill(); cx.stroke();
+      if (!G.run){ cx.fillStyle = c; cx.textAlign = 'center'; cx.fillText(sgn(t.pnl) + money(t.pnl), xx, Math.max(12, yx - 10)); cx.textAlign = 'left'; }
+    }
+    cx.fillStyle = t.d > 0 ? up : dn; cx.strokeStyle = bg; cx.lineWidth = 2;
+    cx.beginPath(); cx.moveTo(xe, ye); cx.lineTo(xe - 6, ye + 11 * t.d); cx.lineTo(xe + 6, ye + 11 * t.d); cx.closePath(); cx.stroke(); cx.fill();
+    cx.lineWidth = 1;
+  }
+  if (G.pos && G.run){
+    hline(G.entry, G.pos > 0 ? up : dn, 'Entry');
+    const stopP = G.entry - (G.max + G.real) / G.pv * G.pos;
+    if (stopP > lo && stopP < hi) hline(stopP, dn, 'Max loss', true);
+  }
+  const p = cur();
+  cx.fillStyle = cs.color; cx.fillRect(w - right, y(p) - 9, right, 18);
+  cx.fillStyle = cs.backgroundColor; cx.fillText(p.toFixed(2), w - right + 6, y(p) + 4);
+  function hline(v, c, label, dash){
+    cx.strokeStyle = c; cx.lineWidth = 1.5; if (dash) cx.setLineDash([6, 4]);
+    cx.beginPath(); cx.moveTo(0, y(v)); cx.lineTo(w - right, y(v)); cx.stroke(); cx.setLineDash([]); cx.lineWidth = 1;
+    cx.fillStyle = c; cx.fillText(label, 6, y(v) - 5);
+  }
+}
+const redraw = () => { draw(); drawEq(); };
+const ro = new ResizeObserver(draw); ro.observe(cv);
+const roEq = new ResizeObserver(drawEq); roEq.observe(ev);
+const mq = matchMedia('(prefers-color-scheme: dark)'); if (mq.addEventListener) mq.addEventListener('change', redraw);
+new MutationObserver(redraw).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+
+// ---------- events ----------
+$('start').addEventListener('click', deal);
+$('buy').addEventListener('click', () => act(G && G.pos === -1 ? 0 : 1));
+$('sell').addEventListener('click', () => act(G && G.pos === 1 ? 0 : -1));
+$('flat').addEventListener('click', () => act(0));
+$('skip').addEventListener('click', skip);
+$('pause').addEventListener('click', () => { if (G && G.run){ G.paused = !G.paused; buttons(); } });
+document.addEventListener('keydown', e => {
+  if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === ' ' && e.target.closest && e.target.closest('#result, #hbody')) return;
+  const k = e.key.toLowerCase();
+  if (/^[1-6]$/.test(k) && JH && !(G && G.run)) setMood(MOODS[+k - 1]);
+  else if (k === 'b') $('buy').click(); else if (k === 's') $('sell').click(); else if (k === 'f') $('flat').click();
+  else if (k === 'p') $('pause').click();
+  else if (k === 'k') skip();
+  else if (k === ' ' && !(G && G.run)){ e.preventDefault(); deal(); }
+});
+$('reset').addEventListener('click', () => { $('confirm').hidden = false; });
+$('no').addEventListener('click', () => { $('confirm').hidden = true; });
+$('yes').addEventListener('click', () => {
+  S = {seen: [], hist: []}; save(); JH = null; $('result').hidden = true; $('confirm').hidden = true; stats(); });
+
+// state chips and note
+const chips = document.querySelector('.chips');
+chips.innerHTML = MOODS.map((o, i) => '<button type="button" aria-pressed="false" data-v="' + esc(o) + '">' + esc(o) + ' <span class="mute" aria-hidden="true">' + (i + 1) + '</span></button>').join('');
+chips.addEventListener('click', e => { const b = e.target.closest('button'); if (b) setMood(b.dataset.v); });
+$('jnote').addEventListener('input', () => {
+  if (!JH) return;
+  const v = $('jnote').value;
+  JH.j = JH.j || {}; JH.j.note = v; save(); $('jsaved').textContent = 'Saved';
+});
+$('jnote').addEventListener('change', stats);
+$('hbody').addEventListener('click', e => { const b = e.target.closest('.rv'); if (b && S.hist[+b.dataset.h]) review(S.hist[+b.dataset.h]); });
+
+// remember setup choices between visits
+for (const id of ['size', 'maxl', 'speed', 'ff', 'which']){
+  try { const v = localStorage.getItem('st-' + id); if (v !== null) $(id).value = v; } catch (e) {}
+  $(id).addEventListener('change', () => { try { localStorage.setItem('st-' + id, $(id).value); } catch (e) {} });
+}
+$('which').addEventListener('change', stats);
+
+// ---------- backup: export and import ----------
+function stamp(){ const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+$('exp').addEventListener('click', async () => {
+  const name = 'trainer-history-' + stamp() + '.json';
+  const body = JSON.stringify({app: 'session-trainer', v: 1, exported: new Date().toISOString(), hist: S.hist});
+  const file = new File([body], name, {type: 'application/json'});
+  // phones: hand the file to the share sheet (Files, Drive, AirDrop, email); laptops: plain download
+  if (matchMedia('(hover: none)').matches && navigator.canShare && navigator.canShare({files: [file]})){
+    try { await navigator.share({files: [file], title: 'Trainer history'}); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+});
+$('imp').addEventListener('click', () => { $('impbox').hidden = false; $('impmsg').textContent = ''; $('impbox').scrollIntoView({behavior: 'smooth', block: 'center'}); });
+$('impno').addEventListener('click', () => { $('impbox').hidden = true; });
+// keep only the fields a session record has, with the right types
+const num = v => typeof v === 'number' && isFinite(v) ? v : undefined, str = v => typeof v === 'string' ? v.slice(0, 5000) : undefined;
+function cleanRec(h){
+  const r = {key: str(h.key), ts: num(h.ts), id: str(h.id), i: num(h.i), k: h.k, when: str(h.when) || '', size: str(h.size) || '', pv: num(h.pv) || 10, mx: num(h.mx),
+    pnl: num(h.pnl), n: num(h.n) || 0, type: h.type === 'Trend' ? 'Trend' : 'Chop', dir: num(h.dir), take: str(h.take) || '', out: h.out === true, a: str(h.a)};
+  if (Array.isArray(h.t)) r.t = h.t.filter(t => Array.isArray(t) && t.length >= 6 && t.slice(0, 6).every(x => num(x) !== undefined)).map(t => t.slice(0, 10).map(x => num(x) ?? null));
+  const j = h.j && typeof h.j === 'object' ? h.j : {};
+  r.j = {mood: MOODS.includes(j.mood) ? j.mood : '', note: str(j.note) || ''};
+  return r;
+}
+$('impgo').addEventListener('click', async () => {
+  const msg = t => { $('impmsg').textContent = t; };
+  let txt = $('imptext').value.trim();
+  const f = $('impfile').files[0];
+  if (f) txt = (await f.text()).trim();
+  if (!txt) return msg('Choose a file or paste your history first.');
+  let data; try { data = JSON.parse(txt); } catch (e) { return msg('That doesn\'t look like a history export. Check that you copied all of it.'); }
+  const list = Array.isArray(data) ? data : data && Array.isArray(data.hist) ? data.hist : null;
+  if (!list) return msg('That doesn\'t look like a history export.');
+  const good = list.filter(h => h && typeof h === 'object' && (h.k === 'Morning' || h.k === 'Evening') && num(h.pnl) !== undefined).map(cleanRec);
+  const have = new Set(S.hist.map(h => h.key)), base = Date.now();
+  let added = 0;
+  // a session saved without a key gets one built from its contents, so importing it twice doesn't duplicate it
+  const hash = s => { let h = 0; for (const ch of s) h = (h * 31 + ch.codePointAt(0)) | 0; return (h >>> 0).toString(36); };
+  good.forEach((r, i) => {
+    if (!r.key) r.key = 'i' + hash([r.k, r.when, r.size, r.pnl, r.n, r.take, r.id].join('|'));
+    if (!r.ts) r.ts = base - (S.hist.length + i + 1) * 1000;
+    if (have.has(r.key)) return;
+    have.add(r.key); S.hist.push(r); added++;
+  });
+  S.hist.sort((a, b) => b.ts - a.ts); S.hist = S.hist.slice(0, 1000); save(); stats();
+  $('imptext').value = ''; $('impfile').value = '';
+  msg('Imported ' + added + ' session' + (added === 1 ? '' : 's') + (good.length - added ? ', skipped ' + (good.length - added) + ' already here.' : '.'));
+});
+
+// ---------- installable and offline ----------
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+stats(); buttons(); draw();
+fetch('sessions.json').then(r => r.json()).then(d => {
+  SESS = d;
+  const first = d[0].d, last = d[d.length - 1].d;
+  $('dsrc').textContent = 'Real NQ futures 1-minute bars (Yahoo Finance), ' + d.length + ' sessions from ' + first + ' to ' + last + ', with new days added daily. Moves inside each bar are estimated from its open, high, low and close, so fills are approximate. 0.25 pt slippage per side, no commissions.';
+  stats(); buttons(); draw();
+}).catch(() => { $('dsrc').textContent = 'Could not load the session data. Refresh to try again.'; });
+}
+</script>
+</body>
+</html>
