@@ -1,11 +1,12 @@
-"""Add new NQ open sessions to sessions.json from Yahoo Finance 1-minute bars.
+"""Add new open sessions for one market from Yahoo Finance 1-minute bars.
 
 Each session is {d: 'YYYY-MM-DD', k: 'Morning'|'Evening', c: lead-in bars, b: 15 session bars},
 every bar [open, high, low, close, volume]. Morning = 9:30-9:44 ET, Evening = 18:00-18:14 ET.
-Lead-in is up to 180 bars before the open. Existing sessions are kept as they are; only new
-ones are added. Yahoo only serves about 30 days of 1-minute history, which is why this runs daily.
+Lead-in is up to 600 bars (10 hours) before the open, within 24 hours. Existing sessions keep their
+session bars; their lead-in is extended if Yahoo still has the earlier bars. Only new sessions are added. Yahoo only serves about 30 days of 1-minute history, which is why this runs daily.
 
-Standard library only:  python scripts/update_sessions.py [path/to/sessions.json]
+Standard library only:  python scripts/update_sessions.py [MARKET] [path/to/file.json]
+MARKET is one of NQ (default, sessions.json), ES, CL, GC, BTC (sessions-<MARKET>.json).
 """
 import json
 import sys
@@ -14,8 +15,10 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
-SYMBOL = 'NQ=F'
-LEAD = 180
+# Yahoo symbol and tick size (prices are rounded to the tick)
+MARKETS = {'NQ': ('NQ=F', 0.25), 'ES': ('ES=F', 0.25), 'CL': ('CL=F', 0.01), 'GC': ('GC=F', 0.1), 'BTC': ('BTC=F', 5.0)}
+SYMBOL, TICK = MARKETS['NQ']
+LEAD = 600
 OPENS = {'Morning': (9, 30), 'Evening': (18, 0)}
 
 
@@ -41,13 +44,19 @@ def fetch(p1, p2):
         o, h, l, c, v = q['open'][i], q['high'][i], q['low'][i], q['close'][i], q['volume'][i]
         if None in (o, h, l, c):
             continue
-        r4 = lambda x: round(x * 4) / 4
-        out[t] = [r4(o), r4(h), r4(l), r4(c), int(v or 0)]
+        rt = lambda x: round(round(x / TICK) * TICK, 4)
+        out[t] = [rt(o), rt(h), rt(l), rt(c), int(v or 0)]
     return out
 
 
 def main():
-    path = sys.argv[1] if len(sys.argv) > 1 else 'sessions.json'
+    global SYMBOL, TICK
+    args = sys.argv[1:]
+    market = args.pop(0).upper() if args and not args[0].endswith('.json') else 'NQ'
+    if market not in MARKETS:
+        sys.exit('Unknown market %s; use one of %s' % (market, ', '.join(MARKETS)))
+    SYMBOL, TICK = MARKETS[market]
+    path = args[0] if args else ('sessions.json' if market == 'NQ' else 'sessions-%s.json' % market)
     try:
         with open(path, encoding='utf-8') as f:
             sessions = json.load(f)
@@ -75,6 +84,21 @@ def main():
         et = u + timedelta(hours=us_eastern_offset(u))
         local[(et.strftime('%Y-%m-%d'), et.hour, et.minute)] = i
 
+    def lead_for(first):
+        return [j for j in range(max(0, first - LEAD), first) if ts[first] - ts[j] <= 24 * 3600]
+
+    # longer lead-in for sessions already in the file, where Yahoo still has the bars
+    longer = 0
+    for s in sessions:
+        hh, mm = OPENS[s['k']]
+        first = local.get((s['d'], hh, mm))
+        if first is None or len(s['c']) >= LEAD:
+            continue
+        lead = lead_for(first)
+        if len(lead) > len(s['c']):
+            s['c'] = [bars[ts[j]] for j in lead]
+            longer += 1
+
     added = 0
     for d in sorted({k[0] for k in local}):
         for kind, (hh, mm) in OPENS.items():
@@ -84,7 +108,7 @@ def main():
             if None in idx or idx != list(range(idx[0], idx[0] + 15)):
                 continue  # incomplete or still forming
             first = idx[0]
-            lead = [j for j in range(max(0, first - LEAD), first) if ts[first] - ts[j] <= 24 * 3600]
+            lead = lead_for(first)
             if len(lead) < 60:
                 continue
             sessions.append({'d': d, 'k': kind, 'c': [bars[ts[j]] for j in lead], 'b': [bars[ts[j]] for j in idx]})
@@ -94,7 +118,7 @@ def main():
     sessions.sort(key=lambda s: (s['d'], 0 if s['k'] == 'Morning' else 1))
     with open(path, 'w', encoding='utf-8') as f:
         f.write('[\n' + ',\n'.join(json.dumps(s, separators=(',', ':')) for s in sessions) + '\n]\n')
-    print('Added %d session(s); %d in total, %s to %s' % (added, len(sessions), sessions[0]['d'], sessions[-1]['d']))
+    print('%s: added %d session(s), longer lead-in for %d; %d in total, %s to %s' % (market, added, longer, len(sessions), sessions[0]['d'], sessions[-1]['d']))
 
 
 if __name__ == '__main__':

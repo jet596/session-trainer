@@ -70,7 +70,11 @@ header h1{font-size:20px}
 .hud small{display:block;font-size:13px;color:var(--mute)}
 .hud b{font-family:"Space Grotesk",sans-serif;font-size:22px}
 @media(max-width:600px){.hud{grid-template-columns:repeat(2,minmax(0,1fr))}}
-#chart{display:block;width:100%;height:480px;background:var(--card);border-radius:12px}
+#chart{display:block;width:100%;height:480px;background:var(--card);border-radius:12px;touch-action:pan-y;cursor:grab}
+#chart:active{cursor:grabbing}
+.chartwrap{position:relative}
+.zoom{position:absolute;top:8px;right:78px;display:flex;gap:4px}
+.zoom button{min-height:32px;min-width:32px;padding:0 10px;font-size:16px;line-height:1;opacity:.85;background:var(--bg)}
 @media(max-width:600px){#chart{height:340px}}
 .bar{height:8px;background:var(--line);border-radius:4px;margin-top:10px;overflow:hidden}
 .bar i{display:block;height:100%;width:0}
@@ -93,6 +97,10 @@ select,input[type=number]{min-height:44px;border-radius:10px;border:1px solid va
 .sizer{display:flex;align-items:center;gap:10px;margin-bottom:8px}
 .sizer label{font-size:13px;color:var(--mute);white-space:nowrap}
 .sizer select{flex:1}
+.inst{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin-top:14px;padding-block:12px;background:var(--card);border-radius:12px;border:1px solid var(--line)}
+.inst p{margin:0;font-size:15px;flex:1 1 260px}
+.inst-b{display:flex;gap:8px}
+#inst-go{background:var(--mint);color:#0a0c0b;border-color:var(--mint)}
 .pace{display:grid;grid-template-columns:auto 1fr 1fr;align-items:center;gap:6px;margin-bottom:6px}
 .pace span{font-size:13px;color:var(--mute);margin-inline-end:4px}
 .pace button{min-height:40px;font-weight:600}
@@ -133,6 +141,7 @@ details.setup summary{cursor:pointer;font-weight:600;min-height:44px;display:fle
 #jnote{width:100%;min-height:72px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;padding:10px 12px;font:16px/1.5 Inter,system-ui,sans-serif;resize:vertical}
 </style>
 <div id="v-train">
+<div id="install" class="wrap inst" hidden><p><b>Use it as an app.</b> <span id="inst-t"></span></p><div class="inst-b"><button id="inst-go" hidden>Install</button><button id="inst-x">Not now</button></div></div>
 <main class="wrap game">
   <section>
     <div class="hud">
@@ -141,7 +150,8 @@ details.setup summary{cursor:pointer;font-weight:600;min-height:44px;display:fle
       <div><small>Position</small><b id="posv">Flat</b></div>
       <div><small>Session P&amp;L</small><b id="rpnl">$0</b></div>
     </div>
-    <canvas id="chart" aria-label="Candlestick chart of the current session"></canvas>
+    <div class="chartwrap"><canvas id="chart" aria-label="Candlestick chart of the current session. Scroll or pinch to zoom, drag to move back in time."></canvas>
+      <div class="zoom" aria-label="Chart view"><button type="button" id="zout" aria-label="Zoom out">−</button><button type="button" id="zin" aria-label="Zoom in">+</button><button type="button" id="zlast" hidden>Latest ›</button></div></div>
     <div id="quick" class="quick" hidden aria-live="polite">
       <div class="qtop">
         <div><p class="mute" id="reveal"></p><p id="rbig">$0</p><p class="mute" id="rline"></p></div>
@@ -165,6 +175,8 @@ details.setup summary{cursor:pointer;font-weight:600;min-height:44px;display:fle
       <button id="start">Deal a random session</button>
       <details class="setup" style="margin-top:8px"><summary>Setup</summary>
       <div class="field"><label for="maxl">Max loss per session ($)</label><input id="maxl" type="number" min="50" step="50" value="1000"></div>
+      <div class="field"><label for="prep">Study time before the open</label>
+        <select id="prep"><option value="0">None, start right away</option><option value="15">15 seconds</option><option value="30" selected>30 seconds</option><option value="60">1 minute</option><option value="-1">Until I press Start</option></select></div>
       <div class="field"><label for="which">Deal from</label>
         <select id="which"><option value="" selected>Both opens (hidden)</option><option value="Morning">NY open only</option><option value="Evening">Evening open only</option></select></div>
       <p class="keys" style="margin-top:0">Each session is the first 15 minutes after the NY open (9:30) or the evening open (6pm), after 3 hours of lead-in. The date and which open stay hidden until it ends.</p>
@@ -173,14 +185,14 @@ details.setup summary{cursor:pointer;font-weight:600;min-height:44px;display:fle
     <div class="box" id="tradebox">
       <h2>Trade</h2>
       <div class="sizer"><label for="size">Size</label>
-        <select id="size"><option value="2">1 MNQ ($2/pt)</option><option value="4">2 MNQ ($4/pt)</option><option value="6">3 MNQ ($6/pt)</option><option value="10" selected>5 MNQ ($10/pt)</option><option value="20">1 NQ ($20/pt)</option><option value="40">2 NQ ($40/pt)</option></select></div>
+        <select id="size" disabled><option value="2" selected>1 MNQ ($2/pt)</option></select></div>
       <div class="trade">
         <button id="buy" disabled>Buy</button>
         <button id="sell" disabled>Sell</button>
         <button id="flat" disabled>Flatten</button>
       </div>
       <div class="row" style="margin-top:8px;display:flex;gap:8px"><button id="pause" disabled style="flex:1">Pause</button><button id="skip" disabled style="flex:1">Skip 1 min</button></div>
-      <p class="keys"><span class="kbd">Keys: B buy · S sell · F flatten · P pause · K skip 1 min (only while flat) · [ and ] size down and up · Space next session · 1–6 log your state. </span>Size can change between trades, including mid-session. Buying while short (or selling while long) closes the position.</p>
+      <p class="keys"><span class="kbd">Keys: B buy · S sell · F flatten · P pause · K skip 1 min (only while flat) · + and − zoom, ← → scroll, 0 reset view · Space next session · 1–6 log your state. </span>Fixed at 1 MNQ. Buying while short (or selling while long) closes the position.</p>
     </div>
   </aside>
 </main>
@@ -256,6 +268,24 @@ tr.gh th{color:var(--ink);font-size:15px;font-weight:600;padding-top:20px}
     <div><span id="dsrc">Real NQ futures 1-minute bars (Yahoo Finance). Moves inside each bar are estimated from its open, high, low and close, so fills are approximate. 0.25 pt slippage per side, no commissions.</span><br><b id="sync" style="font-weight:600">Your history is saved on this device. Export it to back it up or move it to another device.</b></div>
     <div style="display:flex;flex-wrap:wrap;gap:8px"><button id="exp">Export history</button><button id="imp">Import history</button><button id="reset">Reset stats</button></div>
   </div>
+  <div id="syncbox" class="box" style="margin-bottom:16px">
+    <h3 style="font-size:18px;margin-bottom:6px">Sync across devices</h3>
+    <p id="syst" class="mute" style="margin:0 0 10px" aria-live="polite"></p>
+    <div id="syoff">
+      <details style="margin-bottom:10px"><summary style="cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center">How to set it up (once per device)</summary>
+        <ol style="margin:6px 0 10px;padding-inline-start:20px">
+          <li>On GitHub, open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Settings → Developer settings → Fine-grained tokens → Generate new token</a>.</li>
+          <li>Name it something like "Trainer sync" and pick an expiry.</li>
+          <li>Under <b>Account permissions</b>, set <b>Gists</b> to <b>Read and write</b>. Leave everything else alone, so the key can't touch your repositories.</li>
+          <li>Generate it, copy it, and paste it below. Use the same key on each device.</li>
+        </ol>
+        <p class="mute" style="margin:0">Your history is kept in a secret gist on your account. The key is stored only on this device.</p>
+      </details>
+      <div class="field"><label for="sytok">GitHub access key</label><input id="sytok" type="password" autocomplete="off" spellcheck="false" style="min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;width:100%"></div>
+      <button id="sygo">Connect</button>
+    </div>
+    <div id="syon" hidden><div style="display:flex;flex-wrap:wrap;gap:8px"><button id="synow">Sync now</button><button id="syout">Disconnect this device</button></div></div>
+  </div>
   <div id="impbox" class="box" hidden style="margin-bottom:16px">
     <p style="margin-top:0">Import a history file exported from this app on another device, or paste what the Claude version's <b>Copy history for the app</b> button gave you. Sessions you already have are skipped.</p>
     <div class="field"><label for="impfile">History file</label><input id="impfile" type="file" accept=".json,application/json"></div>
@@ -308,7 +338,7 @@ try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
 if (!S || !Array.isArray(S.hist)) S = {seen: [], hist: []};
 if (!Array.isArray(S.seen)) S.seen = [];
 // everything is saved on this device; Export/Import moves it between devices
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} if (typeof queueSync === 'function') queueSync(); };
 const newKey = () => 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 // every session gets a stable key and a timestamp, so imports can skip sessions already here
 { let ch = false; const base = Date.now(); S.hist.forEach((h, i) => { if (!h.key){ h.key = newKey() + i; ch = true; } if (!h.ts){ h.ts = base - (i + 1) * 1000; ch = true; } }); if (ch) save(); }
@@ -316,6 +346,7 @@ const newKey = () => 's' + Date.now().toString(36) + Math.random().toString(36).
 const safeA = a => esc(a).replace(/&lt;(\/?)(li|b)&gt;/g, '<$1$2>');
 
 let G = null, raf = 0, prev = 0, EQ = [0];
+const VW = {n: null, off: 0, len: 0, cur: 0}; // chart view, see draw()
 const MOODS = ['Calm', 'Confident', 'Hesitant', 'FOMO', 'Revenge', 'Bored'];
 let JH = null; // the log entry the state and note belong to
 
@@ -334,8 +365,9 @@ function deal(){
   for (const b of s.b) for (const p of barPath(b)) path.push(p);
   G = {s, idx, path, k: 0, acc: 0, pos: 0, entry: 0, real: 0, out: false, run: true, paused: false,
        pace: PACE, pv: +$('size').value, tpv: +$('size').value, max: Math.max(50, +$('maxl').value || 1000), log: [], tr: null};
-  $('result').hidden = true; $('quick').hidden = true; $('backrev').hidden = true; details(false); JH = null;
+  $('result').hidden = true; $('quick').hidden = true; $('backrev').hidden = true; details(false); JH = null; resetView();
   view('train');
+  { const t = +$('prep').value; G.prep = t !== 0; G.prepEnd = t < 0 ? Infinity : performance.now() + t * 1000; }
   $('sname').textContent = 'Hidden';
   buttons(); stats(); prev = performance.now(); wake(true);
   if (matchMedia('(max-width: 900px)').matches) document.querySelector('.game').scrollIntoView({block: 'start'});
@@ -368,6 +400,7 @@ function paceUI(){
 }
 function spd(){
   const e = $('spd'); if (!G || !G.run){ e.textContent = ''; return; }
+  if (G.prep){ const s = Math.ceil((G.prepEnd - performance.now()) / 1000); e.textContent = isFinite(s) ? '· study the chart, starts in ' + Math.max(0, s) + 's' : '· study the chart, press Start now when ready'; e.className = 'spd'; return; }
   const x = 60 / rate(), t = x <= 1 ? 'real time' : x + '×';
   e.textContent = '· ' + (G.paused ? 'paused' : (G.pos ? 'in a trade, ' : 'flat, ') + t); e.className = 'spd' + (G.pos || G.paused ? '' : ' fast');
 }
@@ -389,6 +422,7 @@ function act(d){
   else if (!G.pos && d){ G.tpv = +$('size').value; G.pos = d; G.entry = p; G.real -= SLIP * G.tpv; G.tr = {d, eb: bar(), ek: G.k, ep: p, mfe: 0, mae: 0, pv: G.tpv}; }
   buttons(); hud(); draw();
 }
+function startNow(){ if (!G || !G.prep) return; G.prep = false; G.paused = false; prev = performance.now(); buttons(); }
 function skip(){
   if (!G || !G.run || G.pos || G.paused || G.out) return;
   G.k = Math.min(G.path.length - 1, G.k + TICKS);
@@ -397,6 +431,7 @@ function skip(){
 
 function loop(now){
   if (!G || !G.run) return;
+  if (G.prep){ if (now >= G.prepEnd) startNow(); else { prev = now; spd(); raf = requestAnimationFrame(loop); return; } }
   if (!G.paused){
     const per = rate() / TICKS;
     G.acc += Math.min(0.25, (now - prev) / 1000); // a long gap between frames never fast-forwards the session
@@ -463,7 +498,7 @@ function finish(){
   S.hist.unshift(rec);
   S.hist = S.hist.slice(0, 1000); save();
   $('sname').textContent = G.s.k === 'Morning' ? 'NY open' : 'Evening open';
-  showResult(rec);
+  showResult(rec); resetView();
   buttons(); stats(); draw();
   $('quick').scrollIntoView({behavior: 'smooth', block: 'nearest'});
 }
@@ -497,7 +532,7 @@ function review(h){
   const path = []; for (const b of s.b) for (const p of barPath(b)) path.push(p);
   G = {s, idx: SESS.indexOf(s), path, k: path.length - 1, acc: 0, pos: 0, entry: 0, real: h.pnl, out: !!h.out, run: false, paused: false,
        pv: h.pv, tpv: h.pv, max: h.mx || 1000, tr: null, log: (h.t || []).map(t => tradeOf(t, h))};
-  $('sname').textContent = 'Review';
+  $('sname').textContent = 'Review'; resetView();
   buttons(); hud(); draw();
   scrollTo({top: 0, behavior: 'smooth'});
 }
@@ -510,7 +545,7 @@ function jshow(){
 function setMood(v){
   if (!JH) return;
   JH.j = JH.j || {};
-  JH.j.mood = JH.j.mood === v ? '' : v;
+  JH.j.mood = JH.j.mood === v ? '' : v; JH.u = Date.now();
   save(); jshow(); stats(); $('jsaved').textContent = 'Saved';
 }
 
@@ -519,12 +554,12 @@ function buttons(){
   const live = G && G.run;
   document.body.classList.toggle('live', !!live);
   $('start').disabled = !!live || !SESS.length;
-  for (const id of ['buy', 'sell', 'flat']) $(id).disabled = !live || G.out || G.paused;
+  for (const id of ['buy', 'sell', 'flat']) $(id).disabled = !live || G.out || G.paused || !!G.prep;
   $('pause').disabled = !live;
-  $('skip').disabled = !live || !!G.pos || G.paused || G.out;
-  $('pause').textContent = live && G.paused ? 'Resume' : 'Pause';
+  $('skip').disabled = !live || !!G.pos || G.paused || G.out || !!G.prep;
+  $('pause').textContent = live && G.prep ? 'Start now' : live && G.paused ? 'Resume' : 'Pause';
   $('maxl').disabled = !!live;
-  $('size').disabled = !!(live && G.pos);
+  $('size').disabled = true; // personal version: always 1 MNQ
   spd(); if ($('pace-d')) paceUI();
 }
 function hud(){
@@ -820,9 +855,13 @@ function draw(){
   }
   const all = G.s.c.map(x => ({x, ctx: true})).concat(sb.map(x => ({x, ctx: false})));
   const right = 70, volH = Math.min(70, h * 0.15);
-  // live: as much lead-in as fits; after the session or in review: zoom to the session plus 30 min of lead-in
-  const n = G.run ? Math.max(60, Math.min(all.length, Math.floor((w - right - 8) / 4))) : Math.min(all.length, G.s.b.length + 30);
-  const vis = all.slice(-n);
+  // live: as much lead-in as fits; after the session or in review: zoom to the session plus 30 min of lead-in.
+  // Once the trader zooms or drags, VW holds the width (bars) and how far back from the newest bar the view ends.
+  const auto = G.run ? Math.max(60, Math.min(all.length, Math.floor((w - right - 8) / 4))) : Math.min(all.length, G.s.b.length + 30);
+  const n = Math.max(15, Math.min(all.length, Math.round(VW.n || auto)));
+  VW.off = Math.max(0, Math.min(all.length - n, VW.off)); VW.len = all.length; VW.cur = n;
+  const start = all.length - VW.off - n, vis = all.slice(start, start + n);
+  $('zlast').hidden = !VW.off;
   let hi = -Infinity, lo = Infinity, vmax = 1;
   for (const v of vis){ hi = Math.max(hi, v.x[1]); lo = Math.min(lo, v.x[2]); vmax = Math.max(vmax, v.x[4]); }
   if (G.pos){ hi = Math.max(hi, G.entry); lo = Math.min(lo, G.entry); }
@@ -853,7 +892,8 @@ function draw(){
   });
   cx.globalAlpha = 1;
   // trade markers: ▲/▼ at entry, ● at exit, dashed line coloured by result
-  const base = G.s.c.length - (all.length - vis.length), bg = getComputedStyle(cv).backgroundColor;
+  const base = G.s.c.length - start, bg = getComputedStyle(cv).backgroundColor;
+  cx.save(); cx.beginPath(); cx.rect(0, 0, w - right, h); cx.clip();
   const xAt = b => 4 + (base + b) * cw + cw / 2;
   const TR = G.tr ? G.log.concat([Object.assign({open: true}, G.tr)]) : G.log;
   for (const t of TR){
@@ -869,6 +909,7 @@ function draw(){
     cx.beginPath(); cx.moveTo(xe, ye); cx.lineTo(xe - 6, ye + 11 * t.d); cx.lineTo(xe + 6, ye + 11 * t.d); cx.closePath(); cx.stroke(); cx.fill();
     cx.lineWidth = 1;
   }
+  cx.restore();
   if (G.pos && G.run){
     hline(G.entry, G.pos > 0 ? up : dn, 'Entry');
     const stopP = G.entry - (G.max + G.real) / G.tpv * G.pos;
@@ -884,6 +925,40 @@ function draw(){
   }
 }
 const redraw = () => { draw(); drawEq(); };
+// ---------- chart view: zoom (wheel, pinch, buttons, + and -) and move back in time (drag, swipe, arrow keys) ----------
+function zoomBy(f, anchor){
+  if (!G) return;
+  const n0 = VW.cur || 60, n1 = Math.max(15, Math.min(VW.len || n0, Math.round(n0 * f)));
+  const a = anchor == null ? 0.5 : anchor; // 0 = left edge, 1 = right edge: keep the bar under the pointer in place
+  VW.off = Math.max(0, Math.round(VW.off + (n0 - n1) * (1 - a))); VW.n = n1; draw();
+}
+function panBy(bars){ if (!G) return; VW.n = VW.cur; VW.off = Math.max(0, VW.off + Math.round(bars)); draw(); }
+const resetView = () => { VW.n = null; VW.off = 0; };
+cv.addEventListener('wheel', e => {
+  if (!G) return; e.preventDefault();
+  const r = cv.getBoundingClientRect(), a = Math.min(1, (e.clientX - r.left) / Math.max(1, r.width - 70));
+  if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) panBy((e.deltaX || e.deltaY) / -20 * (VW.cur || 60) / 30);
+  else zoomBy(Math.exp(e.deltaY * 0.0015), a);
+}, {passive: false});
+const PT = new Map(); let pinch = null;
+cv.addEventListener('pointerdown', e => { if (!G) return; PT.set(e.pointerId, e.clientX); try { cv.setPointerCapture(e.pointerId); } catch (x) {} pinch = null; });
+cv.addEventListener('pointermove', e => {
+  if (!PT.has(e.pointerId)) return;
+  const r = cv.getBoundingClientRect(), barW = (r.width - 78) / (VW.cur || 60);
+  if (PT.size === 2){
+    PT.set(e.pointerId, e.clientX);
+    const [x1, x2] = [...PT.values()], d = Math.max(20, Math.abs(x1 - x2));
+    if (pinch) zoomBy(pinch / d, Math.min(1, ((x1 + x2) / 2 - r.left) / Math.max(1, r.width - 70)));
+    pinch = d; return;
+  }
+  const dx = e.clientX - PT.get(e.pointerId);
+  if (Math.abs(dx) >= barW){ panBy(dx / barW); PT.set(e.pointerId, e.clientX); }
+});
+const ptEnd = e => { PT.delete(e.pointerId); pinch = null; };
+cv.addEventListener('pointerup', ptEnd); cv.addEventListener('pointercancel', ptEnd);
+$('zin').addEventListener('click', () => zoomBy(0.7, 1));
+$('zout').addEventListener('click', () => zoomBy(1 / 0.7, 1));
+$('zlast').addEventListener('click', () => { VW.off = 0; draw(); });
 const ro = new ResizeObserver(draw); ro.observe(cv);
 const roEq = new ResizeObserver(drawEq); roEq.observe(ev);
 const mq = matchMedia('(prefers-color-scheme: dark)'); if (mq.addEventListener) mq.addEventListener('change', redraw);
@@ -898,7 +973,7 @@ $('buy').addEventListener('click', () => act(G && G.pos === -1 ? 0 : 1));
 $('sell').addEventListener('click', () => act(G && G.pos === 1 ? 0 : -1));
 $('flat').addEventListener('click', () => act(0));
 $('skip').addEventListener('click', skip);
-$('pause').addEventListener('click', () => { if (G && G.run){ G.paused = !G.paused; buttons(); } });
+$('pause').addEventListener('click', () => { if (G && G.run){ if (G.prep) return startNow(); G.paused = !G.paused; buttons(); } });
 document.addEventListener('keydown', e => {
   if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
   if ($('v-train').hidden) return; // keys only drive the Train tab
@@ -908,13 +983,15 @@ document.addEventListener('keydown', e => {
   else if (k === 'b') $('buy').click(); else if (k === 's') $('sell').click(); else if (k === 'f') $('flat').click();
   else if (k === 'p') $('pause').click();
   else if (k === 'k') skip();
-  else if (k === '[' || k === ']'){ const z = $('size'); if (!z.disabled){ z.selectedIndex = Math.max(0, Math.min(z.options.length - 1, z.selectedIndex + (k === ']' ? 1 : -1))); z.dispatchEvent(new Event('change')); } }
+  else if (k === '=' || k === '+') zoomBy(0.7, 1); else if (k === '-') zoomBy(1 / 0.7, 1);
+  else if (k === 'arrowleft') panBy(Math.max(1, (VW.cur || 60) / 6)); else if (k === 'arrowright') panBy(-Math.max(1, (VW.cur || 60) / 6)); else if (k === '0'){ resetView(); draw(); }
+  else if (k === ' ' && G && G.run && G.prep){ e.preventDefault(); startNow(); }
   else if (k === ' ' && !(G && G.run)){ e.preventDefault(); deal(); }
 });
 $('reset').addEventListener('click', () => { $('confirm').hidden = false; });
 $('no').addEventListener('click', () => { $('confirm').hidden = true; });
 $('yes').addEventListener('click', () => {
-  S = {seen: [], hist: []}; save(); JH = null; $('result').hidden = true; $('quick').hidden = true; $('confirm').hidden = true;
+  S = {seen: [], hist: [], cleared: Date.now()}; save(); JH = null; $('result').hidden = true; $('quick').hidden = true; $('confirm').hidden = true;
   RV = {}; try { localStorage.removeItem('st-review'); } catch (e) {}
   stats(); view('review'); });
 
@@ -925,13 +1002,13 @@ chips.addEventListener('click', e => { const b = e.target.closest('button'); if 
 $('jnote').addEventListener('input', () => {
   if (!JH) return;
   const v = $('jnote').value;
-  JH.j = JH.j || {}; JH.j.note = v; save(); $('jsaved').textContent = 'Saved';
+  JH.j = JH.j || {}; JH.j.note = v; JH.u = Date.now(); save(); $('jsaved').textContent = 'Saved';
 });
 $('jnote').addEventListener('change', stats);
 $('hbody').addEventListener('click', e => { const b = e.target.closest('.rv'); if (b && S.hist[+b.dataset.h]) review(S.hist[+b.dataset.h]); });
 
 // remember setup choices between visits
-for (const id of ['size', 'maxl', 'which']){
+for (const id of ['maxl', 'which', 'prep']){
   try { const v = localStorage.getItem('st-' + id); if (v !== null) $(id).value = v; } catch (e) {}
   $(id).addEventListener('change', () => { try { localStorage.setItem('st-' + id, $(id).value); } catch (e) {} });
 }
@@ -957,7 +1034,7 @@ $('impno').addEventListener('click', () => { $('impbox').hidden = true; });
 // keep only the fields a session record has, with the right types
 const num = v => typeof v === 'number' && isFinite(v) ? v : undefined, str = v => typeof v === 'string' ? v.slice(0, 5000) : undefined;
 function cleanRec(h){
-  const r = {key: str(h.key), ts: num(h.ts), id: str(h.id), i: num(h.i), k: h.k, when: str(h.when) || '', size: str(h.size) || '', pv: num(h.pv) || 10, mx: num(h.mx),
+  const r = {key: str(h.key), ts: num(h.ts), u: num(h.u), id: str(h.id), i: num(h.i), k: h.k, when: str(h.when) || '', size: str(h.size) || '', pv: num(h.pv) || 10, mx: num(h.mx),
     pnl: num(h.pnl), n: num(h.n) || 0, type: h.type === 'Trend' ? 'Trend' : 'Chop', dir: num(h.dir), take: str(h.take) || '', out: h.out === true, pace: h.pace === 'quick' || h.pace === 'live' ? h.pace : undefined, a: str(h.a)};
   if (Array.isArray(h.t)) r.t = h.t.filter(t => Array.isArray(t) && t.length >= 6 && t.slice(0, 6).every(x => num(x) !== undefined)).map(t => t.slice(0, 11).map(x => num(x) ?? null));
   const j = h.j && typeof h.j === 'object' ? h.j : {};
@@ -989,7 +1066,115 @@ $('impgo').addEventListener('click', async () => {
   msg('Imported ' + added + ' session' + (added === 1 ? '' : 's') + (good.length - added ? ', skipped ' + (good.length - added) + ' already here.' : '.'));
 });
 
+// ---------- sync across devices: history is kept in a secret gist on the user's own GitHub account ----------
+// Each device connects with a fine-grained access key that has only the Gists permission. Sessions merge by key,
+// the newer edit of a session wins (u = last edit time), and a reset is carried over as a "cleared" time.
+const SYNC_FILE = (KEY.startsWith('open') ? 'open' : 'session') + '-trainer-history.json';
+let SY = {}; try { SY = JSON.parse(localStorage.getItem(KEY + '-sync')) || {}; } catch (e) { SY = {}; }
+const sySave = () => { try { localStorage.setItem(KEY + '-sync', JSON.stringify(SY)); } catch (e) {} };
+const syBody = () => JSON.stringify({app: 'session-trainer', v: 1, cleared: S.cleared || 0, seen: S.seen, hist: S.hist});
+const sySig = X => (X.cleared || 0) + '|' + (X.seen || []).length + '|' + (X.hist || []).map(h => h.key + ':' + (h.u || h.ts)).sort().join(',');
+async function gh(path, opt){
+  opt = opt || {};
+  const r = await fetch('https://api.github.com' + path, Object.assign({}, opt, {cache: 'no-store', headers: Object.assign({Authorization: 'Bearer ' + SY.token, Accept: 'application/vnd.github+json'}, opt.body ? {'Content-Type': 'application/json'} : {})}));
+  if (!r.ok){ const e = new Error('GitHub ' + r.status); e.status = r.status; throw e; }
+  return r.status === 204 ? null : r.json();
+}
+async function syFind(){
+  for (let page = 1; page <= 10; page++){
+    const L = await gh('/gists?per_page=100&page=' + page);
+    const g = L.find(x => x.files && x.files[SYNC_FILE]);
+    if (g) return g.id;
+    if (L.length < 100) break;
+  }
+  const g = await gh('/gists', {method: 'POST', body: JSON.stringify({public: false, description: 'Session trainer history (kept in sync by the app)', files: {[SYNC_FILE]: {content: syBody()}}})});
+  return g.id;
+}
+async function syPull(){
+  const g = await gh('/gists/' + SY.gist), f = g.files && g.files[SYNC_FILE];
+  if (!f) return null;
+  let txt = f.content;
+  if (f.truncated) txt = await (await fetch(f.raw_url, {cache: 'no-store'})).text();
+  return JSON.parse(txt);
+}
+// fold another device's history into this one; returns true if anything here changed
+function syMerge(R){
+  if (!R || !Array.isArray(R.hist)) return false;
+  const before = sySig(S), cl = Math.max(num(S.cleared) || 0, num(R.cleared) || 0), by = new Map();
+  for (const h of S.hist) by.set(h.key, h);
+  for (const x of R.hist){
+    if (!x || typeof x !== 'object' || typeof x.key !== 'string' || (x.k !== 'Morning' && x.k !== 'Evening') || num(x.pnl) === undefined) continue;
+    const r = cleanRec(x), mine = by.get(r.key);
+    if (!mine || (r.u || r.ts || 0) > (mine.u || mine.ts || 0)) by.set(r.key, r);
+  }
+  S.cleared = cl;
+  S.hist = [...by.values()].filter(h => (h.ts || 0) > cl).sort((a, b) => b.ts - a.ts).slice(0, 1000);
+  const seen = new Set(S.seen); for (const x of (Array.isArray(R.seen) ? R.seen : [])) if (typeof x === 'string') seen.add(x);
+  S.seen = [...seen].slice(-3000);
+  if (JH && by.has(JH.key)) JH = by.get(JH.key);
+  return sySig(S) !== before;
+}
+let syBusy = false, syAgain = false, syTimer = 0, syQuiet = false;
+function syStatus(t, bad){ const e = $('syst'); if (e){ e.textContent = t; e.className = bad ? 'down' : 'mute'; } }
+function syUI(){
+  const on = !!(SY.token && SY.gist);
+  $('syoff').hidden = on; $('syon').hidden = !on;
+  $('sync').textContent = on ? 'Your history syncs across your devices through your GitHub account.' : 'Your history is saved on this device. Turn on sync below, or export it to back it up.';
+  if (!on) syStatus('Off. Your history is only on this device.');
+  else if (SY.at) syStatus('On. Last synced ' + new Date(SY.at).toLocaleString([], {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}) + '.');
+}
+function syErr(e){
+  if (e && e.status === 401) return 'GitHub didn\'t accept the access key. It may have expired: make a new one and connect again.';
+  if (e && (e.status === 403 || e.status === 404)) return 'That access key can\'t reach your gists. Give it the Gists permission (read and write).';
+  return navigator.onLine === false ? 'Offline. It will sync when you\'re back online.' : 'Couldn\'t reach GitHub. It will try again.';
+}
+async function syncNow(){
+  if (!SY.token || !SY.gist) return;
+  if (syBusy){ syAgain = true; return; }
+  syBusy = true; syStatus('Syncing…');
+  try {
+    const R = await syPull();
+    syQuiet = true;
+    if (R && syMerge(R)){ save(); stats(); if (JH) jshow(); }
+    syQuiet = false;
+    if (!R || sySig(R) !== sySig(S)) await gh('/gists/' + SY.gist, {method: 'PATCH', body: JSON.stringify({files: {[SYNC_FILE]: {content: syBody()}}})});
+    SY.at = Date.now(); sySave(); syUI();
+  } catch (e) { syQuiet = false; syStatus(syErr(e), true); }
+  syBusy = false;
+  if (syAgain){ syAgain = false; syncNow(); }
+}
+function queueSync(){ if (syQuiet || !SY.token || !SY.gist) return; clearTimeout(syTimer); syTimer = setTimeout(syncNow, 1500); }
+$('sygo').addEventListener('click', async () => {
+  const t = $('sytok').value.trim();
+  if (!t) return syStatus('Paste your access key first.', true);
+  SY = {token: t}; syStatus('Connecting…');
+  try { SY.gist = await syFind(); sySave(); $('sytok').value = ''; syUI(); await syncNow(); }
+  catch (e) { SY = {}; syStatus(syErr(e), true); }
+});
+$('synow').addEventListener('click', syncNow);
+$('syout').addEventListener('click', () => { SY = {}; try { localStorage.removeItem(KEY + '-sync'); } catch (e) {} syUI(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow(); });
+addEventListener('online', syncNow);
+syUI(); syncNow();
+
 // ---------- installable and offline ----------
+// offer to install as an app (own icon, own window, no browser bar) unless it already runs that way
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+let deferredInstall = null;
+function instShow(){
+  try { if (standalone || localStorage.getItem('st-inst-x')) return; } catch (e) {}
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  $('inst-t').textContent = deferredInstall ? 'Install it to open from your home screen or desktop, full screen, without the browser.'
+    : ios ? 'Tap Share, then Add to Home Screen. It opens full screen, without the browser.'
+    : 'In Chrome or Edge, choose Install from the browser menu or the install icon in the address bar.';
+  $('inst-go').hidden = !deferredInstall; $('install').hidden = false;
+}
+const instHide = () => { $('install').hidden = true; };
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; instShow(); });
+addEventListener('appinstalled', () => { deferredInstall = null; instHide(); });
+$('inst-go').addEventListener('click', async () => { if (!deferredInstall) return; deferredInstall.prompt(); try { await deferredInstall.userChoice; } catch (e) {} deferredInstall = null; instHide(); });
+$('inst-x').addEventListener('click', () => { try { localStorage.setItem('st-inst-x', '1'); } catch (e) {} instHide(); });
+setTimeout(instShow, 1500);
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 stats(); buttons(); view(location.hash === '#review' ? 'review' : 'train');
