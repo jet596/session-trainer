@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Session trainer</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#ffffff">
@@ -184,6 +184,14 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:var(
 #chart{cursor:crosshair}#chart:active{cursor:grabbing}
 .zoom{top:auto;bottom:8px}
 @media(max-width:600px){.hud div{border:0}}
+</style>
+<style>
+/* app feel on phones: the page never zooms or bounces; only the chart moves */
+html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
+body{overscroll-behavior:none}
+#chart{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button,.hud,.barl{-webkit-user-select:none;user-select:none}
+@media(max-width:900px){html:has(body.live),body.live{overflow:hidden;height:100%}}
 </style>
 <div id="v-train">
 <div id="install" class="wrap inst" hidden><p><b>Use it as an app.</b> <span id="inst-t"></span></p><div class="inst-b"><button id="inst-go" hidden>Install</button><button id="inst-x">Not now</button></div></div>
@@ -933,10 +941,11 @@ function draw(){
   // live: as much lead-in as fits; after the session or in review: zoom to the session plus 30 min of lead-in.
   // Once the trader zooms or drags, VW holds the width (bars) and how far back from the newest bar the view ends.
   const auto = G.run ? Math.max(60, Math.min(all.length, Math.floor((w - right - 8) / 8))) : Math.min(all.length, G.s.b.length + 30);
-  const n = Math.max(15, Math.min(all.length, Math.round(VW.n || auto)));
+  const n = Math.max(15, Math.min(all.length, VW.n || auto));
   VW.off = Math.max(0, Math.min(all.length - n, VW.off)); VW.len = all.length; VW.cur = n;
-  const start = all.length - VW.off - n, vis = all.slice(start, start + n);
-  $('zlast').hidden = !VW.off;
+  const left = all.length - VW.off - n, start = Math.max(0, Math.floor(left)), sh = left - start; // sh: part of a bar scrolled off the left edge
+  const vis = all.slice(start, Math.ceil(all.length - VW.off));
+  $('zlast').hidden = VW.off < 0.5;
   let hi = -Infinity, lo = Infinity, vmax = 1;
   for (const v of vis){ hi = Math.max(hi, v.x[1]); lo = Math.min(lo, v.x[2]); vmax = Math.max(vmax, v.x[4]); }
   if (G.pos){ hi = Math.max(hi, G.entry); lo = Math.min(lo, G.entry); }
@@ -954,9 +963,10 @@ function draw(){
   cx.globalAlpha = 1;
   // session start marker
   const si = vis.findIndex(v => !v.ctx);
-  if (si > 0){ const x = 4 + si * cw; cx.strokeStyle = mute; cx.setLineDash([4, 4]); cx.beginPath(); cx.moveTo(x, 0); cx.lineTo(x, h); cx.stroke(); cx.setLineDash([]); const tw = cx.measureText('Session start').width; cx.fillText('Session start', x + 4 + tw > w - right - 4 ? x - 4 - tw : x + 4, 14); }
+  if (si > 0){ const x = 4 + (si - sh) * cw; cx.strokeStyle = mute; cx.setLineDash([4, 4]); cx.beginPath(); cx.moveTo(x, 0); cx.lineTo(x, h); cx.stroke(); cx.setLineDash([]); const tw = cx.measureText('Session start').width; cx.fillText('Session start', x + 4 + tw > w - right - 4 ? x - 4 - tw : x + 4, 14); }
+  cx.save(); cx.beginPath(); cx.rect(0, 0, w - right, h); cx.clip();
   vis.forEach((v, k) => {
-    const [o, hh, ll, c, vol] = v.x, x = 4 + k * cw + cw / 2, isUp = c >= o;
+    const [o, hh, ll, c, vol] = v.x, x = 4 + (k - sh) * cw + cw / 2, isUp = c >= o;
     cx.strokeStyle = cx.fillStyle = isUp ? cu : cd;
     cx.globalAlpha = v.ctx ? .85 : 1;
     cx.beginPath(); cx.moveTo(x, y(hh)); cx.lineTo(x, y(ll)); cx.stroke();
@@ -965,11 +975,11 @@ function draw(){
     cx.globalAlpha = v.ctx ? .15 : .3;
     const vh = vol / vmax * volH; cx.fillRect(x - bw / 2, h - 4 - vh, bw, vh);
   });
-  cx.globalAlpha = 1;
+  cx.restore(); cx.globalAlpha = 1;
   // trade markers: ▲/▼ at entry, ● at exit, dashed line coloured by result
   const base = G.s.c.length - start, bg = cs.backgroundColor;
   cx.save(); cx.beginPath(); cx.rect(0, 0, w - right, h); cx.clip();
-  const xAt = b => 4 + (base + b) * cw + cw / 2;
+  const xAt = b => 4 + (base + b - sh) * cw + cw / 2;
   const TR = G.tr ? G.log.concat([Object.assign({open: true}, G.tr)]) : G.log;
   for (const t of TR){
     const xe = xAt(t.eb), ye = y(t.ep);
@@ -1011,11 +1021,11 @@ const redraw = () => { draw(); drawEq(); };
 // ---------- chart view: zoom (wheel, pinch, buttons, + and -) and move back in time (drag, swipe, arrow keys) ----------
 function zoomBy(f, anchor){
   if (!G) return;
-  const n0 = VW.cur || 60, n1 = Math.max(15, Math.min(VW.len || n0, Math.round(n0 * f)));
+  const n0 = VW.cur || 60, n1 = Math.max(15, Math.min(VW.len || n0, n0 * f));
   const a = anchor == null ? 0.5 : anchor; // 0 = left edge, 1 = right edge: keep the bar under the pointer in place
-  VW.off = Math.max(0, Math.round(VW.off + (n0 - n1) * (1 - a))); VW.n = n1; draw();
+  VW.off = Math.max(0, VW.off + (n0 - n1) * (1 - a)); VW.n = n1; draw();
 }
-function panBy(bars){ if (!G) return; VW.n = VW.cur; VW.off = Math.max(0, VW.off + Math.round(bars)); draw(); }
+function panBy(bars){ if (!G) return; VW.n = VW.cur; VW.off = Math.max(0, VW.off + bars); draw(); }
 const resetView = () => { VW.n = null; VW.off = 0; };
 cv.addEventListener('wheel', e => {
   if (!G) return; e.preventDefault();
@@ -1030,14 +1040,17 @@ cv.addEventListener('pointermove', e => {
   const r = cv.getBoundingClientRect(), barW = (r.width - 78) / (VW.cur || 60);
   if (PT.size === 2){
     PT.set(e.pointerId, e.clientX);
-    const [x1, x2] = [...PT.values()], d = Math.max(20, Math.abs(x1 - x2));
-    if (pinch) zoomBy(pinch / d, Math.min(1, ((x1 + x2) / 2 - r.left) / Math.max(1, r.width - 70)));
-    pinch = d; return;
+    const [x1, x2] = [...PT.values()], d = Math.max(20, Math.abs(x1 - x2)), mid = (x1 + x2) / 2;
+    if (pinch){ zoomBy(pinch.d / d, Math.min(1, (mid - r.left) / Math.max(1, r.width - 70))); panBy((mid - pinch.mid) / ((r.width - 78) / (VW.cur || 60))); }
+    pinch = {d, mid}; return;
   }
+  if (PT.size > 2) return;
   const dx = e.clientX - PT.get(e.pointerId);
-  if (Math.abs(dx) >= barW){ panBy(dx / barW); PT.set(e.pointerId, e.clientX); }
+  if (dx){ panBy(dx / barW); PT.set(e.pointerId, e.clientX); }
 });
 const ptEnd = e => { PT.delete(e.pointerId); pinch = null; };
+// iPhone: no page zoom from pinch anywhere in the app (double-tap zoom is off through touch-action)
+for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, e => e.preventDefault(), {passive: false});
 cv.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || PT.size){ HV = null; return; } const r = cv.getBoundingClientRect(); HV = {x: e.clientX - r.left, y: e.clientY - r.top}; if (!G || !G.run || G.paused || G.prep) draw(); });
 cv.addEventListener('pointerleave', () => { HV = null; draw(); });
 cv.addEventListener('pointerup', ptEnd); cv.addEventListener('pointercancel', ptEnd);
