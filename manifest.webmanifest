@@ -2,7 +2,7 @@
   "name": "Session trainer",
   "short_name": "Trainer",
   "description": "Replay real NQ opens with the date hidden, trade them, and track your results.",
-  "start_url": "./",
+  "start_url": "./?app=1",
   "scope": "./",
   "display": "standalone",
   "background_color": "#0a0c0b",
