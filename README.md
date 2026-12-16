@@ -10,6 +10,15 @@ It's a web app you can install: open the site, then
 
 Once installed it opens full screen and works offline.
 
+## Pace
+
+- **Live** (default): real time for the whole session, like the real open.
+- **Quick:** 3× while you're flat, real time once you're in a trade.
+
+Why Quick is 3× and not 10×: fast-forward multiplies your reaction time in market time. A 0.4–0.8 s reaction at 10× lets 4–8 s of market pass. At the NY open in this data (about 37 pts standard deviation per minute), that's roughly 8–11 pts of typical movement before your click lands, against 2–3 pts at real time. At 3× it's about 4–6 pts. Fast-forward also compresses the boring flat stretches. Sitting through those patiently is a big part of the live skill, and a chart that slows down once you enter quietly rewards entering. Practice carries over best when the timing and information match the real thing ("representative learning design", Pinder, Davids, Renshaw & Araújo, 2011). The deck is also small (about two new sessions a day), so the number of sessions you can get through isn't the bottleneck.
+
+Each session records its pace, and Review breaks results down by Live vs Quick, so your own numbers show whether Quick is hurting you.
+
 ## Your history
 
 Your sessions are saved on the device you play on. Use **Export history** to back them up or move them to another device, and **Import history** there. Importing skips sessions you already have, so you can merge freely.

@@ -93,6 +93,10 @@ select,input[type=number]{min-height:44px;border-radius:10px;border:1px solid va
 .sizer{display:flex;align-items:center;gap:10px;margin-bottom:8px}
 .sizer label{font-size:13px;color:var(--mute);white-space:nowrap}
 .sizer select{flex:1}
+.pace{display:grid;grid-template-columns:auto 1fr 1fr;align-items:center;gap:6px;margin-bottom:6px}
+.pace span{font-size:13px;color:var(--mute);margin-inline-end:4px}
+.pace button{min-height:40px;font-weight:600}
+.pace button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .spd{font-weight:600;color:var(--ink);margin-inline-start:6px}
 .spd.fast{color:var(--mute)}
 details.setup summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
@@ -155,13 +159,12 @@ details.setup summary{cursor:pointer;font-weight:600;min-height:44px;display:fle
 
   <aside class="side">
     <div class="box">
+      <div class="pace" role="group" aria-labelledby="pace-l"><span id="pace-l">Pace</span>
+        <button type="button" data-p="live" aria-pressed="true">Live</button><button type="button" data-p="quick" aria-pressed="false">Quick</button></div>
+      <p class="keys" id="pace-d" style="margin:0 0 10px"></p>
       <button id="start">Deal a random session</button>
       <details class="setup" style="margin-top:8px"><summary>Setup</summary>
       <div class="field"><label for="maxl">Max loss per session ($)</label><input id="maxl" type="number" min="50" step="50" value="1000"></div>
-      <div class="field"><label for="speed">Speed while in a trade</label>
-        <select id="speed"><option value="60" selected>Real time (15 min)</option><option value="30">2× (7.5 min)</option><option value="12">5× (3 min)</option><option value="4">Drill, 15× (1 min)</option></select></div>
-      <div class="field"><label for="ff">Speed while flat</label>
-        <select id="ff"><option value="0">Same as in a trade</option><option value="5">5× faster</option><option value="10" selected>10× faster</option><option value="30">30× faster</option></select></div>
       <div class="field"><label for="which">Deal from</label>
         <select id="which"><option value="" selected>Both opens (hidden)</option><option value="Morning">NY open only</option><option value="Evening">Evening open only</option></select></div>
       <p class="keys" style="margin-top:0">Each session is the first 15 minutes after the NY open (9:30) or the evening open (6pm), after 3 hours of lead-in. The date and which open stay hidden until it ends.</p>
@@ -330,7 +333,7 @@ function deal(){
   const path = [];
   for (const b of s.b) for (const p of barPath(b)) path.push(p);
   G = {s, idx, path, k: 0, acc: 0, pos: 0, entry: 0, real: 0, out: false, run: true, paused: false,
-       pv: +$('size').value, tpv: +$('size').value, max: Math.max(50, +$('maxl').value || 1000), log: [], tr: null};
+       pace: PACE, pv: +$('size').value, tpv: +$('size').value, max: Math.max(50, +$('maxl').value || 1000), log: [], tr: null};
   $('result').hidden = true; $('quick').hidden = true; $('backrev').hidden = true; details(false); JH = null;
   view('train');
   $('sname').textContent = 'Hidden';
@@ -355,10 +358,17 @@ document.addEventListener('visibilitychange', () => {
 });
 const bar = () => Math.floor(G.k / TICKS);
 // seconds of screen time per bar: the chosen speed while in a trade, that many times faster while flat
-const rate = () => { const base = +$('speed').value, ff = +$('ff').value; return G && G.pos || !ff ? base : base / ff; };
+const QUICK = 3; // fast-forward while flat in Quick pace: see the README for why it isn't higher
+const rate = () => G && !G.pos && G.pace === 'quick' ? 60 / QUICK : 60;
+let PACE = 'live';
+try { if (localStorage.getItem('st-pace') === 'quick') PACE = 'quick'; } catch (e) {}
+function paceUI(){
+  for (const b of document.querySelectorAll('.pace button')){ b.setAttribute('aria-pressed', b.dataset.p === PACE); b.disabled = !!(G && G.run); }
+  $('pace-d').textContent = PACE === 'live' ? 'Real time the whole session, like the real open. Best for practice that carries over.' : 'Plays 3× while you\'re flat, real time once you\'re in. More sessions per hour, but entries come a little later than live.';
+}
 function spd(){
   const e = $('spd'); if (!G || !G.run){ e.textContent = ''; return; }
-  const x = 60 / rate(), t = x <= 1 ? 'real time' : (x < 10 ? x.toFixed(1).replace(/\.0$/, '') : Math.round(x)) + '×';
+  const x = 60 / rate(), t = x <= 1 ? 'real time' : x + '×';
   e.textContent = '· ' + (G.paused ? 'paused' : (G.pos ? 'in a trade, ' : 'flat, ') + t); e.className = 'spd' + (G.pos || G.paused ? '' : ' fast');
 }
 const SIZES = {2: '1 MNQ', 4: '2 MNQ', 6: '3 MNQ', 10: '5 MNQ', 20: '1 NQ', 40: '2 NQ'};
@@ -448,7 +458,7 @@ function finish(){
   const when = d.toLocaleDateString([], {weekday: 'short', month: 'short', day: 'numeric'});
   const used = [...new Set(G.log.map(t => t.pv))].sort((a, b) => a - b);
   const size = !used.length ? sizeName(+$('size').value) : used.length === 1 ? sizeName(used[0]) : sizeName(used[0]) + ' to ' + sizeName(used[used.length - 1]);
-  const rec = {key: newKey(), ts: Date.now(), id: G.s.d + '|' + G.s.k, i: G.idx, k: G.s.k, when, size, pv: used.length ? used[used.length - 1] : +$('size').value, mx: G.max, pnl, n: G.log.length, type: an.type, dir: an.dir, take: an.take, out: G.out, a: an.html,
+  const rec = {key: newKey(), ts: Date.now(), id: G.s.d + '|' + G.s.k, i: G.idx, k: G.s.k, when, size, pv: used.length ? used[used.length - 1] : +$('size').value, mx: G.max, pnl, n: G.log.length, type: an.type, dir: an.dir, take: an.take, out: G.out, pace: G.pace, a: an.html,
     t: G.log.map(t => [t.d, t.eb, t.ep, t.xb, t.xp, Math.round(t.pnl), t.mfe, t.mae, t.ek, t.xk, t.pv]), j: {}};
   S.hist.unshift(rec);
   S.hist = S.hist.slice(0, 1000); save();
@@ -515,7 +525,7 @@ function buttons(){
   $('pause').textContent = live && G.paused ? 'Resume' : 'Pause';
   $('maxl').disabled = !!live;
   $('size').disabled = !!(live && G.pos);
-  spd();
+  spd(); if ($('pace-d')) paceUI();
 }
 function hud(){
   if (!G) return;
@@ -551,6 +561,7 @@ const BK = [
   ['Hold time', t => { const s = t.xk - t.ek; return s < 30 ? 'Under 30s' : s < 120 ? '30s–2 min' : s < 300 ? '2–5 min' : '5 min or more'; }, ['Under 30s', '30s–2 min', '2–5 min', '5 min or more']],
   ['After a loss', t => t.re ? 'Within 2 min of a losing exit' : 'Other entries', ['Within 2 min of a losing exit', 'Other entries']],
   ['Size', t => sizeName(t.pv), Object.values(SIZES)],
+  ['Pace', t => t.h.pace === 'live' ? 'Live pace' : t.h.pace === 'quick' ? 'Quick pace' : null, ['Live pace', 'Quick pace']],
   ['State', t => (t.h.j && t.h.j.mood) || null, MOODS]
 ];
 function allTrades(){
@@ -572,6 +583,7 @@ const ACT = {
   'Session direction': k => k === 'Against the session' ? 'Stop fading the move. Trade with the direction the session is going.' : 'Your with-the-move entries are losing. Wait for a pullback before joining.',
   'Entry time': k => 'Stay flat during ' + k.toLowerCase() + ' of the session.',
   'Size': k => 'Stop trading ' + k + ' for now. Drop back to the size that works for you.',
+  'Pace': k => k === 'Quick pace' ? 'Train at Live pace. Fast-forward is costing you, most likely on late entries.' : 'Live pace is the realistic number and it\'s losing. Stay at Live pace until it turns green.',
   'State': k => 'When you feel ' + k + ', sit the session out or trade 1 MNQ.'
 };
 function coach(T, H, lo){
@@ -919,12 +931,13 @@ $('jnote').addEventListener('change', stats);
 $('hbody').addEventListener('click', e => { const b = e.target.closest('.rv'); if (b && S.hist[+b.dataset.h]) review(S.hist[+b.dataset.h]); });
 
 // remember setup choices between visits
-for (const id of ['size', 'maxl', 'speed', 'ff', 'which']){
+for (const id of ['size', 'maxl', 'which']){
   try { const v = localStorage.getItem('st-' + id); if (v !== null) $(id).value = v; } catch (e) {}
   $(id).addEventListener('change', () => { try { localStorage.setItem('st-' + id, $(id).value); } catch (e) {} });
 }
 $('which').addEventListener('change', stats);
-for (const id of ['speed', 'ff']) $(id).addEventListener('change', spd);
+document.querySelector('.pace').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; PACE = b.dataset.p; try { localStorage.setItem('st-pace', PACE); } catch (x) {} paceUI(); });
+paceUI();
 
 // ---------- backup: export and import ----------
 function stamp(){ const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -945,7 +958,7 @@ $('impno').addEventListener('click', () => { $('impbox').hidden = true; });
 const num = v => typeof v === 'number' && isFinite(v) ? v : undefined, str = v => typeof v === 'string' ? v.slice(0, 5000) : undefined;
 function cleanRec(h){
   const r = {key: str(h.key), ts: num(h.ts), id: str(h.id), i: num(h.i), k: h.k, when: str(h.when) || '', size: str(h.size) || '', pv: num(h.pv) || 10, mx: num(h.mx),
-    pnl: num(h.pnl), n: num(h.n) || 0, type: h.type === 'Trend' ? 'Trend' : 'Chop', dir: num(h.dir), take: str(h.take) || '', out: h.out === true, a: str(h.a)};
+    pnl: num(h.pnl), n: num(h.n) || 0, type: h.type === 'Trend' ? 'Trend' : 'Chop', dir: num(h.dir), take: str(h.take) || '', out: h.out === true, pace: h.pace === 'quick' || h.pace === 'live' ? h.pace : undefined, a: str(h.a)};
   if (Array.isArray(h.t)) r.t = h.t.filter(t => Array.isArray(t) && t.length >= 6 && t.slice(0, 6).every(x => num(x) !== undefined)).map(t => t.slice(0, 11).map(x => num(x) ?? null));
   const j = h.j && typeof h.j === 'object' ? h.j : {};
   r.j = {mood: MOODS.includes(j.mood) ? j.mood : '', note: str(j.note) || ''};
