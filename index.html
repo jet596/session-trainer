@@ -193,6 +193,53 @@ body{overscroll-behavior:none}
 button,.hud,.barl{-webkit-user-select:none;user-select:none}
 @media(max-width:900px){html:has(body.live),body.live{overflow:hidden;height:100%}}
 </style>
+<style>
+/* phones: Train is one fixed screen. Header, then the chart filling what's left, then a dock whose
+   contents follow what you're doing: Deal (idle), trade buttons (live), the result card (after). */
+.rclose{display:none}
+@media(max-width:900px){
+  html:has(body.trainv){overflow:hidden;height:100%}
+  body.trainv{height:100dvh;overflow:hidden;display:flex;flex-direction:column;padding-bottom:0}
+  body.trainv>header{flex:none}
+  body.trainv #v-train{flex:1;min-height:0;display:flex;flex-direction:column}
+  body.trainv #install{flex:none;margin-top:6px;padding-block:6px}
+  body.trainv main.game{flex:1;min-height:0;display:flex;flex-direction:column;gap:0;padding:4px 16px 0}
+  body.trainv main.game>section{flex:1;min-height:0;display:flex;flex-direction:column}
+  body.trainv .hud{flex:none}
+  body.trainv .chartwrap{flex:1;min-height:120px}
+  body.trainv #chart,body.trainv.live #chart{height:100%}
+  body.trainv section>.keys,body.trainv section>.bar:has(#risk),body.trainv section>.barl:has(#riskv){display:none}
+  body.trainv section>.bar{flex:none;height:4px;margin-top:4px}
+  body.trainv section>.barl{flex:none;margin:2px 0 4px;font-size:12px}
+  /* the dock */
+  body.trainv aside.side{flex:none;gap:0;margin:0 -16px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:#fff}
+  body.trainv aside.side>.box{padding:0;border:0;border-radius:0;background:none}
+  body.trainv #pace-d{display:none}
+  body.trainv .pace{margin-bottom:8px}
+  body.trainv #start{min-height:52px;font-size:17px}
+  body.trainv details.setup{margin-top:4px!important}
+  body.trainv details.setup summary{min-height:36px;justify-content:center;color:var(--mute);font-weight:500}
+  body.trainv details.setup[open]{position:fixed;left:0;right:0;bottom:0;z-index:8;max-height:80dvh;overflow:auto;background:#fff;padding:8px 16px calc(16px + env(safe-area-inset-bottom));border-radius:16px 16px 0 0;box-shadow:0 -8px 30px rgba(19,23,34,.25)}
+  body.trainv details.setup[open] summary{color:var(--ink);font-weight:600}
+  body.trainv details.setup[open] summary::after{content:" · tap to close";font-weight:400;color:var(--mute)}
+  body.trainv:not(.live) #tradebox{display:none}
+  body.trainv.live aside.side>.box:first-child{display:none}
+  body.trainv.live #tradebox{position:static;box-shadow:none;border-radius:0;padding:0;margin:0;border:0}
+  body.trainv.live{padding-bottom:0}
+  /* after a session the result card is the dock */
+  body.trainv:has(#quick:not([hidden])) aside.side{display:none}
+  body.trainv #quick{flex:none;order:9;margin:0 -16px;border:0;border-top:1px solid var(--line);border-radius:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+  body.trainv #rbig{font-size:28px;margin:2px 0}
+  body.trainv #reveal,body.trainv #rline{font-size:13px}
+  body.trainv #qtake{margin-top:6px;font-size:14px}
+  body.trainv .qmood{margin-top:6px}
+  body.trainv .chips button{min-height:36px;padding:0 10px;font-size:14px}
+  body.trainv #next{min-height:48px}
+  /* details open as a sheet over the chart */
+  body.trainv #result:not([hidden]){position:fixed;left:0;right:0;bottom:0;top:12dvh;z-index:8;overflow:auto;background:#fff;padding:8px 16px calc(16px + env(safe-area-inset-bottom));border-radius:16px 16px 0 0;box-shadow:0 -8px 30px rgba(19,23,34,.25)}
+  body.trainv .rclose{display:block;position:sticky;top:0;margin:0 0 8px auto;z-index:1;background:#fff}
+}
+</style>
 <div id="v-train">
 <div id="install" class="wrap inst" hidden><p><b>Use it as an app.</b> <span id="inst-t"></span></p><div class="inst-b"><button id="inst-go" hidden>Install</button><button id="inst-x">Not now</button></div></div>
 <main class="wrap game">
@@ -232,7 +279,7 @@ button,.hud,.barl{-webkit-user-select:none;user-select:none}
         <select id="prep"><option value="0">None, start right away</option><option value="15">15 seconds</option><option value="30" selected>30 seconds</option><option value="60">1 minute</option><option value="-1">Until I press Start</option></select></div>
       <div class="field"><label for="which">Deal from</label>
         <select id="which"><option value="" selected>Both opens (hidden)</option><option value="Morning">NY open only</option><option value="Evening">Evening open only</option></select></div>
-      <p class="keys" style="margin-top:0">Each session is the first 15 minutes after the NY open (9:30) or the evening open (6pm), after 3 hours of lead-in. The date and which open stay hidden until it ends.</p>
+      <p class="keys" style="margin-top:0">Each session is the first 15 minutes after the NY open (9:30) or the evening open (6pm), after up to 10 hours of lead-in. The date and which open stay hidden until it ends.</p>
       </details>
     </div>
     <div class="box" id="tradebox">
@@ -251,6 +298,7 @@ button,.hud,.barl{-webkit-user-select:none;user-select:none}
 </main>
 
 <section id="result" class="wrap" hidden>
+  <button type="button" class="rclose" id="rclose">Close</button>
   <div class="detail">
     <div><h3>Session analysis</h3><ul id="analysis"></ul></div>
     <div><h3><label for="jnote">Note</label></h3><textarea id="jnote" placeholder="Anything worth remembering about this one?"></textarea></div>
@@ -457,7 +505,7 @@ function spd(){
   const e = $('spd'); if (!G || !G.run){ e.textContent = ''; return; }
   if (G.prep){ const s = Math.ceil((G.prepEnd - performance.now()) / 1000); e.textContent = isFinite(s) ? '· study the chart, starts in ' + Math.max(0, s) + 's' : '· study the chart, press Start now when ready'; e.className = 'spd'; return; }
   const x = 60 / rate(), t = x <= 1 ? 'real time' : x + '×';
-  e.textContent = '· ' + (G.paused ? (G.resumed ? 'paused where you left off, press Resume' : 'paused') : (G.pos ? 'in a trade, ' : 'flat, ') + t); e.className = 'spd' + (G.pos || G.paused ? '' : ' fast');
+  e.textContent = '· ' + (G.paused ? (G.resumed ? 'paused where you left off' : 'paused') : (G.pos ? 'in a trade, ' : 'flat, ') + t); e.className = 'spd' + (G.pos || G.paused ? '' : ' fast');
 }
 const SIZES = {2: '1 MNQ', 4: '2 MNQ', 6: '3 MNQ', 10: '5 MNQ', 20: '1 NQ', 40: '2 NQ'};
 const sizeName = pv => SIZES[pv] || '$' + pv + '/pt';
@@ -585,6 +633,7 @@ function finish(){
   $('quick').scrollIntoView({behavior: 'smooth', block: 'nearest'});
 }
 // the full analysis, trade table and note for the session on screen
+$('rclose').addEventListener('click', () => details(false));
 function details(open){
   $('more').setAttribute('aria-expanded', open);
   $('more').textContent = open ? 'Hide details' : 'Details';
@@ -840,7 +889,7 @@ function badge(){
 function view(name){
   const rev = name === 'review';
   if (rev && G && G.run && !G.paused){ G.paused = true; buttons(); }
-  $('v-train').hidden = rev; $('v-review').hidden = !rev;
+  $('v-train').hidden = rev; $('v-review').hidden = !rev; document.body.classList.toggle('trainv', !rev);
   $(rev ? 'tab-review' : 'tab-train').setAttribute('aria-current', 'page'); $(rev ? 'tab-train' : 'tab-review').removeAttribute('aria-current');
   if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
   if (rev){ stats(); const R = renderCoach(); since(R); markReviewed(R); drawEq(); scrollTo(0, 0); }
