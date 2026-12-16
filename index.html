@@ -1177,7 +1177,14 @@ $('inst-go').addEventListener('click', async () => { if (!deferredInstall) retur
 $('inst-x').addEventListener('click', () => { try { localStorage.setItem('st-inst-x', '1'); } catch (e) {} instHide(); });
 setTimeout(instShow, 1500);
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')){
+  const had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {});
+  // a new version took over: reload once (not mid-session) so it shows right away
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !reloaded && !(G && G.run)){ reloaded = true; location.reload(); } });
+  fetch('sw.js', {cache: 'no-cache'}).then(r => r.text()).then(t => { const v = (t.match(/VERSION = '([^']+)'/) || [])[1]; if (v) $('dsrc').insertAdjacentHTML('afterend', '<br><span class="mute">App version ' + esc(v) + '</span>'); }).catch(() => {});
+}
 stats(); buttons(); view(location.hash === '#review' ? 'review' : 'train');
 fetch('sessions.json').then(r => r.json()).then(d => {
   SESS = d;
