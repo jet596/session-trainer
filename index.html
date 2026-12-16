@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Session trainer</title>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#b8f5d0">
+<meta name="theme-color" content="#ffffff">
 <link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -15,7 +15,7 @@
 <meta name="claude:search" content="A personal futures trading practice tool that replays the first 15 minutes of real NQ futures opens, in real time or faster, with the date and time hidden. The trader buys, sells and flattens on a candlestick chart, then sees the session revealed with entry and exit markers, a per-trade table and an automatic analysis. An automatic trading report tracks win rate, profit factor, expectancy, drawdown and an equity curve, with breakdowns by open, side, timing, hold time and mood. Similar to a bar replay simulator or an automatic trading journal.">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0c0b);--ink:light-dark(#0a0c0b,#f1f4f2);--mute:light-dark(#5d6661,#97a29c);--line:light-dark(#e3e7e4,#1f2522);--card:light-dark(#f5f7f6,#121614);--mint:#b8f5d0;--up:light-dark(#08844e,#5be39a);--down:light-dark(#cc3333,#ff6b6b)}
+:root{color-scheme:light;--bg:light-dark(#ffffff,#0a0c0b);--ink:light-dark(#0a0c0b,#f1f4f2);--mute:light-dark(#5d6661,#97a29c);--line:light-dark(#e3e7e4,#1f2522);--card:light-dark(#f5f7f6,#121614);--mint:#b8f5d0;--up:light-dark(#08844e,#5be39a);--down:light-dark(#cc3333,#ff6b6b)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -89,8 +89,6 @@ header h1{font-size:20px}
 select,input[type=number]{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;width:100%}
 #start,#next{background:#0a0c0b;color:var(--mint);border-color:#0a0c0b}
 #start{width:100%}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]) :is(#start,#next){background:var(--mint);color:#0a0c0b}}
-:root[data-theme=dark] :is(#start,#next){background:var(--mint);color:#0a0c0b}
 .trade{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 #buy{background:var(--up);color:#fff;border:0}
 #sell{background:var(--down);color:#fff;border:0}
@@ -161,6 +159,31 @@ details.setup summary{cursor:pointer;font-weight:600;min-height:44px;display:fle
   .hud b{font-size:15px}
   .zoom{right:74px}
 }
+</style>
+<style>
+/* TradingView-style light theme: white background, dark text, thin grey lines, blue actions */
+:root{color-scheme:light;--bg:#ffffff;--ink:#131722;--mute:#787b86;--line:#e0e3eb;--card:#f8f9fd;--up:#089981;--down:#f23645;--blue:#2962ff;--grid:#f0f3fa;--cup:#f23645;--cdn:#131722}
+body,button,select,input,h1,h2,h3,.stat b,.hud b,#rbig,.kpis b,details.more>summary{font-family:-apple-system,BlinkMacSystemFont,"Trebuchet MS",Roboto,Ubuntu,sans-serif}
+h1,h2,h3{font-weight:600}
+header{background:#fff;color:var(--ink);border-bottom:1px solid var(--line)}
+.tabs{background:#f0f3fa}
+.tabs a{color:var(--ink)}
+.tabs a[aria-current=page]{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(19,23,34,.18)}
+.tabs a:focus-visible{outline-color:var(--blue)}
+button{border-radius:6px}
+button:focus-visible,select:focus-visible,input:focus-visible{outline-color:var(--blue)}
+#start,#next,:root :is(#start,#next){background:var(--blue);color:#fff;border-color:var(--blue)}
+#buy{background:var(--blue)}#sell{background:var(--down)}
+#inst-go{background:var(--blue);color:#fff;border-color:var(--blue)}
+.chips button[aria-pressed=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
+.pace button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.focus{background:#fff;color:var(--ink);border:1px solid var(--line);border-left:4px solid var(--blue)}
+.focus small{color:var(--blue)}.focus p+p{color:var(--mute)}
+.box,.quick,.detail,.kpis div,.eq,.coach>div,.since,.inst{background:#fff;border:1px solid var(--line)}
+.hud div{background:#fff;border:1px solid var(--line)}
+#chart{cursor:crosshair}#chart:active{cursor:grabbing}
+.zoom{top:auto;bottom:8px}
+@media(max-width:600px){.hud div{border:0}}
 </style>
 <div id="v-train">
 <div id="install" class="wrap inst" hidden><p><b>Use it as an app.</b> <span id="inst-t"></span></p><div class="inst-b"><button id="inst-go" hidden>Install</button><button id="inst-x">Not now</button></div></div>
@@ -368,7 +391,8 @@ const newKey = () => 's' + Date.now().toString(36) + Math.random().toString(36).
 const safeA = a => esc(a).replace(/&lt;(\/?)(li|b)&gt;/g, '<$1$2>');
 
 let G = null, raf = 0, prev = 0, EQ = [0];
-const VW = {n: null, off: 0, len: 0, cur: 0}; // chart view, see draw()
+const VW = {n: null, off: 0, len: 0, cur: 0};
+let HV = null; // crosshair position (mouse only) // chart view, see draw()
 const MOODS = ['Calm', 'Confident', 'Hesitant', 'FOMO', 'Revenge', 'Bored'];
 let JH = null; // the log entry the state and note belong to
 
@@ -864,7 +888,7 @@ function drawEq(){
   if (!w) return;
   if (ev.width !== Math.round(w * dpr) || ev.height !== Math.round(h * dpr)){ ev.width = Math.round(w * dpr); ev.height = Math.round(h * dpr); }
   ex.setTransform(dpr, 0, 0, dpr, 0, 0); ex.clearRect(0, 0, w, h);
-  const mute = getComputedStyle($('progv')).color, up = getComputedStyle($('buy')).backgroundColor, dn = getComputedStyle($('sell')).backgroundColor;
+  const mute = getComputedStyle($('progv')).color, up = getComputedStyle(document.documentElement).getPropertyValue('--up').trim(), dn = getComputedStyle(document.documentElement).getPropertyValue('--down').trim();
   ex.font = '12px Inter, sans-serif';
   if (EQ.length < 2){ ex.fillStyle = mute; ex.textAlign = 'center'; ex.fillText('Your equity curve appears after your first session.', w / 2, h / 2); ex.textAlign = 'left'; return; }
   let hi = Math.max(0, ...EQ), lo = Math.min(0, ...EQ); if (hi === lo) hi += 1;
@@ -886,7 +910,8 @@ function draw(){
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)){ cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   cx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const cs = getComputedStyle(document.body), mute = getComputedStyle($('progv')).color;
-  const up = getComputedStyle($('buy')).backgroundColor, dn = getComputedStyle($('sell')).backgroundColor;
+  const rs = getComputedStyle(document.documentElement), V = k => rs.getPropertyValue(k).trim();
+  const up = V('--up'), dn = V('--down'), cu = V('--cup'), cd = V('--cdn'), grid = V('--grid');
   cx.clearRect(0, 0, w, h);
   cx.font = '12px Inter, sans-serif';
   if (!G){
@@ -923,8 +948,8 @@ function draw(){
   const step = mag * ([1, 2, 2.5, 5, 10].find(k => mag * k >= raw) || 10);
   cx.strokeStyle = mute; cx.fillStyle = mute; cx.lineWidth = 1;
   for (let v = Math.ceil(lo / step) * step; v < hi; v += step){
-    cx.globalAlpha = .15; cx.beginPath(); cx.moveTo(0, y(v)); cx.lineTo(w - right, y(v)); cx.stroke();
-    cx.globalAlpha = .9; cx.fillText(v.toFixed(2), w - right + 6, y(v) + 4);
+    cx.strokeStyle = grid; cx.beginPath(); cx.moveTo(0, y(v)); cx.lineTo(w - right, y(v)); cx.stroke(); cx.strokeStyle = mute;
+    cx.fillStyle = cs.color; cx.globalAlpha = 1; cx.fillText(v.toFixed(2), w - right + 6, y(v) + 4);
   }
   cx.globalAlpha = 1;
   // session start marker
@@ -932,12 +957,12 @@ function draw(){
   if (si > 0){ const x = 4 + si * cw; cx.strokeStyle = mute; cx.setLineDash([4, 4]); cx.beginPath(); cx.moveTo(x, 0); cx.lineTo(x, h); cx.stroke(); cx.setLineDash([]); const tw = cx.measureText('Session start').width; cx.fillText('Session start', x + 4 + tw > w - right - 4 ? x - 4 - tw : x + 4, 14); }
   vis.forEach((v, k) => {
     const [o, hh, ll, c, vol] = v.x, x = 4 + k * cw + cw / 2, isUp = c >= o;
-    cx.strokeStyle = cx.fillStyle = isUp ? up : dn;
-    cx.globalAlpha = v.ctx ? .4 : 1;
+    cx.strokeStyle = cx.fillStyle = isUp ? cu : cd;
+    cx.globalAlpha = v.ctx ? .85 : 1;
     cx.beginPath(); cx.moveTo(x, y(hh)); cx.lineTo(x, y(ll)); cx.stroke();
     const bw = Math.max(1, cw * .7), top = y(Math.max(o, c)), bh = Math.max(1, Math.abs(y(o) - y(c)));
     cx.fillRect(x - bw / 2, top, bw, bh);
-    cx.globalAlpha = v.ctx ? .2 : .45;
+    cx.globalAlpha = v.ctx ? .15 : .3;
     const vh = vol / vmax * volH; cx.fillRect(x - bw / 2, h - 4 - vh, bw, vh);
   });
   cx.globalAlpha = 1;
@@ -966,8 +991,16 @@ function draw(){
     if (stopP > lo && stopP < hi) hline(stopP, dn, 'Max loss', true);
   }
   const p = cur();
-  cx.fillStyle = cs.color; cx.fillRect(w - right, y(p) - 9, right, 18);
-  cx.fillStyle = cs.backgroundColor; cx.fillText(p.toFixed(2), w - right + 6, y(p) + 4);
+  // last price: dotted line and tag in the colour of the forming candle, like TradingView
+  const lb = vis[vis.length - 1], lc = lb && lb.x[3] < lb.x[0] ? cd : cu;
+  cx.strokeStyle = lc; cx.setLineDash([1, 3]); cx.beginPath(); cx.moveTo(0, y(p)); cx.lineTo(w - right, y(p)); cx.stroke(); cx.setLineDash([]);
+  cx.fillStyle = lc; cx.fillRect(w - right, y(p) - 9, right, 18);
+  cx.fillStyle = '#fff'; cx.fillText(p.toFixed(2), w - right + 6, y(p) + 4);
+  // crosshair under the mouse, with its price on the scale
+  if (HV && HV.x < w - right && HV.y > 0 && HV.y < h){
+    cx.strokeStyle = '#9598a1'; cx.setLineDash([4, 4]); cx.beginPath(); cx.moveTo(0, HV.y); cx.lineTo(w - right, HV.y); cx.moveTo(HV.x, 0); cx.lineTo(HV.x, h); cx.stroke(); cx.setLineDash([]);
+    if (HV.y <= 10 + ph){ const v = hi - (HV.y - 10) / ph * (hi - lo); cx.fillStyle = '#131722'; cx.fillRect(w - right, HV.y - 9, right, 18); cx.fillStyle = '#fff'; cx.fillText(v.toFixed(2), w - right + 6, HV.y + 4); }
+  }
   function hline(v, c, label, dash){
     cx.strokeStyle = c; cx.lineWidth = 1.5; if (dash) cx.setLineDash([6, 4]);
     cx.beginPath(); cx.moveTo(0, y(v)); cx.lineTo(w - right, y(v)); cx.stroke(); cx.setLineDash([]); cx.lineWidth = 1;
@@ -1005,6 +1038,8 @@ cv.addEventListener('pointermove', e => {
   if (Math.abs(dx) >= barW){ panBy(dx / barW); PT.set(e.pointerId, e.clientX); }
 });
 const ptEnd = e => { PT.delete(e.pointerId); pinch = null; };
+cv.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || PT.size){ HV = null; return; } const r = cv.getBoundingClientRect(); HV = {x: e.clientX - r.left, y: e.clientY - r.top}; if (!G || !G.run || G.paused || G.prep) draw(); });
+cv.addEventListener('pointerleave', () => { HV = null; draw(); });
 cv.addEventListener('pointerup', ptEnd); cv.addEventListener('pointercancel', ptEnd);
 $('zin').addEventListener('click', () => zoomBy(0.7, 1));
 $('zout').addEventListener('click', () => zoomBy(1 / 0.7, 1));
