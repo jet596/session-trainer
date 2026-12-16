@@ -35,22 +35,30 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 <body>
 
 <style>
-header{background:var(--mint);color:#0a0c0b}
-header .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;padding-block:max(14px,env(safe-area-inset-top)) 14px}
-@media(max-width:600px){header .wrap{gap:8px 18px}header h1{flex-basis:100%}.stat b{font-size:17px}}
-header h1{font-size:22px;margin-inline-end:auto}
+header{background:var(--mint);color:#0a0c0b;position:sticky;top:0;z-index:4}
+header .wrap{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;padding-block:max(10px,env(safe-area-inset-top)) 10px}
+header h1{font-size:20px}
+.tabs{display:flex;gap:4px;background:rgba(10,12,11,.08);border-radius:12px;padding:4px;margin-inline-end:auto}
+.tabs a{min-height:40px;display:flex;align-items:center;gap:6px;padding:0 18px;border-radius:9px;color:#0a0c0b;text-decoration:none;font-weight:600}
+.tabs a[aria-current=page]{background:#0a0c0b;color:var(--mint)}
+.tabs a:focus-visible{outline:3px solid #0a0c0b;outline-offset:2px}
+#revdot{background:#cc3333;color:#fff;border-radius:999px;font-size:12px;padding:1px 7px;line-height:1.4}
 .stat{display:flex;flex-direction:column}
-.stat small{font-size:13px;opacity:.75}
-.stat b{font-family:"Space Grotesk",sans-serif;font-size:20px}
+.stat small{font-size:12px;opacity:.75}
+.stat b{font-family:"Space Grotesk",sans-serif;font-size:18px}
+.stats-row{display:flex;gap:20px}
+.game,#quick,#result,#impbox{scroll-margin-top:76px}
+@media(max-width:600px){.game,#quick,#result,#impbox{scroll-margin-top:112px}header h1{display:none}.tabs{flex:1}.tabs a{flex:1;justify-content:center}.stats-row{width:100%;justify-content:space-between}.stat b{font-size:16px}}
 </style>
 <header>
   <div class="wrap">
     <h1>Session trainer</h1>
-    <div class="stat"><small>Sessions played</small><b id="hn">0</b></div>
-    <div class="stat"><small>Total P&amp;L</small><b id="ht">$0</b></div>
-    <div class="stat"><small>Green sessions</small><b id="hw">–</b></div>
-    <div class="stat"><small>Avg per session</small><b id="ha">–</b></div>
-    <div class="stat"><small>Left in deck</small><b id="hd">–</b></div>
+    <nav class="tabs" aria-label="Views"><a href="#train" id="tab-train">Train</a><a href="#review" id="tab-review">Review <span id="revdot" hidden></span></a></nav>
+    <div class="stats-row">
+      <div class="stat"><small>Sessions</small><b id="hn">0</b></div>
+      <div class="stat"><small>Total P&amp;L</small><b id="ht">$0</b></div>
+      <div class="stat"><small>Left in deck</small><b id="hd">–</b></div>
+    </div>
   </div>
 </header>
 
@@ -74,13 +82,15 @@ header h1{font-size:22px;margin-inline-end:auto}
 .field{display:grid;gap:4px;margin-bottom:10px}
 .field label{font-size:13px;color:var(--mute)}
 select,input[type=number]{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;width:100%}
-#start{background:#0a0c0b;color:var(--mint);border-color:#0a0c0b;width:100%}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]) #start{background:var(--mint);color:#0a0c0b}}
-:root[data-theme=dark] #start{background:var(--mint);color:#0a0c0b}
+#start,#next{background:#0a0c0b;color:var(--mint);border-color:#0a0c0b}
+#start{width:100%}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) :is(#start,#next){background:var(--mint);color:#0a0c0b}}
+:root[data-theme=dark] :is(#start,#next){background:var(--mint);color:#0a0c0b}
 .trade{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 #buy{background:var(--up);color:#fff;border:0}
 #sell{background:var(--down);color:#fff;border:0}
 .keys{font-size:13px;color:var(--mute);margin:8px 0 0}
+details.setup summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
 /* on phones and narrow windows the trade controls dock to the bottom of the screen during a session */
 @media(max-width:900px){
   body.live #tradebox{position:fixed;left:0;right:0;bottom:0;z-index:5;margin:0;border-radius:16px 16px 0 0;padding:12px max(16px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));box-shadow:0 -6px 24px rgba(0,0,0,.25);border-top:1px solid var(--line)}
@@ -88,7 +98,32 @@ select,input[type=number]{min-height:44px;border-radius:10px;border:1px solid va
   body.live #tradebox .trade button{min-height:56px;font-size:18px}
   body.live{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 }
+/* result card after each session */
+.quick{background:var(--card);border-radius:12px;padding:16px;margin-top:12px;border:2px solid var(--line)}
+.qtop{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+#reveal{margin:0;font-size:14px}
+#rbig{font-family:"Space Grotesk",sans-serif;font-size:40px;line-height:1;margin:4px 0}
+#rline{margin:0;font-size:14px}
+.qbtns{display:flex;flex-wrap:wrap;gap:8px}
+#next{min-height:52px;font-size:17px;padding:0 22px}
+#qtake{margin:12px 0 0;font-weight:600}
+.qmood{margin-top:12px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+.qmood>span{font-size:13px;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{background:var(--bg);font-weight:500;padding:0 12px;min-height:40px}
+.chips button[aria-pressed=true]{background:var(--mint);color:#0a0c0b;border-color:var(--mint)}
+#jsaved{font-size:13px;color:var(--mute);margin:0}
+/* full detail of one session */
+#result{padding-bottom:28px}
+.detail{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px 28px;background:var(--card);border-radius:12px;padding:18px}
+@media(max-width:800px){.detail{grid-template-columns:minmax(0,1fr)}}
+.detail h3{font-size:18px;margin-bottom:8px}
+.detail .full{grid-column:1/-1}
+#analysis{margin:0;padding-inline-start:20px;font-size:15px}
+#analysis li{margin:6px 0}
+#jnote{width:100%;min-height:72px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;padding:10px 12px;font:16px/1.5 Inter,system-ui,sans-serif;resize:vertical}
 </style>
+<div id="v-train">
 <main class="wrap game">
   <section>
     <div class="hud">
@@ -98,6 +133,14 @@ select,input[type=number]{min-height:44px;border-radius:10px;border:1px solid va
       <div><small>Session P&amp;L</small><b id="rpnl">$0</b></div>
     </div>
     <canvas id="chart" aria-label="Candlestick chart of the current session"></canvas>
+    <div id="quick" class="quick" hidden aria-live="polite">
+      <div class="qtop">
+        <div><p class="mute" id="reveal"></p><p id="rbig">$0</p><p class="mute" id="rline"></p></div>
+        <div class="qbtns"><button id="next">Next session<span class="kbd" aria-hidden="true">&nbsp;· Space</span></button><button id="more" aria-expanded="false" aria-controls="result">Details</button><button id="backrev" hidden>Back to review</button></div>
+      </div>
+      <p id="qtake"></p>
+      <div class="qmood"><span id="jl-mood">How did you feel?</span><div class="chips" role="group" aria-labelledby="jl-mood"></div><p id="jsaved" aria-live="polite"></p></div>
+    </div>
     <div class="bar" aria-hidden="true"><i id="prog"></i></div>
     <div class="barl"><span>Session progress</span><span id="progv">–</span></div>
     <div class="bar" aria-hidden="true"><i id="risk"></i></div>
@@ -107,7 +150,8 @@ select,input[type=number]{min-height:44px;border-radius:10px;border:1px solid va
 
   <aside class="side">
     <div class="box">
-      <h2>Setup</h2>
+      <button id="start">Deal a random session</button>
+      <details class="setup" style="margin-top:8px"><summary>Setup</summary>
       <div class="field"><label for="size">Size</label>
         <select id="size"><option value="2">1 MNQ ($2/pt)</option><option value="10" selected>5 MNQ ($10/pt)</option><option value="20">1 NQ ($20/pt)</option></select></div>
       <div class="field"><label for="maxl">Max loss per session ($)</label><input id="maxl" type="number" min="50" step="50" value="1000"></div>
@@ -117,8 +161,8 @@ select,input[type=number]{min-height:44px;border-radius:10px;border:1px solid va
         <select id="ff"><option value="0">Same speed</option><option value="10" selected>Fast-forward 10×</option><option value="30">Fast-forward 30×</option></select></div>
       <div class="field"><label for="which">Deal from</label>
         <select id="which"><option value="" selected>Both opens (hidden)</option><option value="Morning">NY open only</option><option value="Evening">Evening open only</option></select></div>
-      <button id="start">Deal a random session</button>
-      <p class="keys">Each session is the first 15 minutes after the NY open (9:30) or the evening open (6pm). You see 3 hours of lead-in first. The date and which open it is stay hidden until it ends.</p>
+      <p class="keys" style="margin-top:0">Each session is the first 15 minutes after the NY open (9:30) or the evening open (6pm), after 3 hours of lead-in. The date and which open stay hidden until it ends.</p>
+      </details>
     </div>
     <div class="box" id="tradebox">
       <h2>Trade</h2>
@@ -128,65 +172,39 @@ select,input[type=number]{min-height:44px;border-radius:10px;border:1px solid va
         <button id="flat" disabled>Flatten</button>
       </div>
       <div class="row" style="margin-top:8px;display:flex;gap:8px"><button id="pause" disabled style="flex:1">Pause</button><button id="skip" disabled style="flex:1">Skip 1 min</button></div>
-      <p class="keys"><span class="kbd">Keys: B buy · S sell · F flatten · P pause · K skip 1 min (only while flat) · Space deal · 1–6 log your state after a session. </span>Buying while short (or selling while long) closes the position.</p>
+      <p class="keys"><span class="kbd">Keys: B buy · S sell · F flatten · P pause · K skip 1 min (only while flat) · Space next session · 1–6 log your state. </span>Buying while short (or selling while long) closes the position.</p>
     </div>
   </aside>
 </main>
 
-<style>
-#result{background:#0a0c0b;color:#f1f4f2}
-#result .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;padding-block:28px}
-@media(max-width:800px){#result .wrap{grid-template-columns:minmax(0,1fr)}}
-#result h2{font-size:36px}
-#result .mute{color:#97a29c}
-#result th{color:#97a29c}
-#result th,#result td{border-color:#1f2522}
-#rbig{font-family:"Space Grotesk",sans-serif;font-size:52px;line-height:1;margin:10px 0}
-.rup{color:#5be39a}.rdown{color:#ff6b6b}
-#analysis{margin:0;padding-inline-start:20px;font-size:15px}
-#analysis li{margin:6px 0}
-#analysis b{color:var(--mint);font-weight:600}
-.full{grid-column:1/-1}
-.full h3{font-size:20px;margin-bottom:6px}
-.journal{border-top:1px solid #2a322e;padding-top:20px}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
-.chips button{background:#121614;border-color:#2a322e;color:#f1f4f2;font-weight:500;padding:0 14px}
-.chips button[aria-pressed=true]{background:var(--mint);color:#0a0c0b;border-color:var(--mint)}
-#result button:focus-visible,#jnote:focus-visible{outline-color:#5be39a}
-#jnote{width:100%;min-height:72px;border-radius:10px;border:1px solid #2a322e;background:#121614;color:#f1f4f2;padding:10px 12px;font:16px/1.5 Inter,system-ui,sans-serif;resize:vertical}
-#jsaved{font-size:13px;color:#97a29c;margin:4px 0 0;min-height:20px}
-</style>
-<section id="result" hidden aria-live="polite">
-  <div class="wrap">
-    <div>
-      <p class="mute" id="reveal">Session over</p>
-      <h2 id="rhead">Session over</h2>
-      <p id="rbig">$0</p>
-      <p class="mute" id="rline"></p>
-    </div>
-    <div>
-      <h3 style="font-size:20px;margin-bottom:6px">Session analysis</h3>
-      <ul id="analysis"></ul>
-    </div>
+<section id="result" class="wrap" hidden>
+  <div class="detail">
+    <div><h3>Session analysis</h3><ul id="analysis"></ul></div>
+    <div><h3><label for="jnote">Note</label></h3><textarea id="jnote" placeholder="Anything worth remembering about this one?"></textarea></div>
     <div class="full" id="ttable">
       <h3>Trades</h3>
       <table class="stack"><thead><tr><th>#</th><th>Side</th><th>Entry time (ET)</th><th>Held</th><th>Entry → exit</th><th>P&amp;L</th><th>Best open</th><th>Worst open</th></tr></thead><tbody id="tbody"></tbody></table>
     </div>
-    <div class="full journal">
-      <h3 id="jl-mood">How did you feel?</h3>
-      <p class="mute" style="margin:0">The one thing the trainer can't measure. Tap one<span class="kbd"> or press 1–6</span>. Your report splits results by it.</p>
-      <div class="chips" role="group" aria-labelledby="jl-mood" data-f="mood"></div>
-      <label for="jnote" class="mute" style="font-size:13px;display:block;margin-bottom:6px">Note (optional)</label>
-      <textarea id="jnote" placeholder="Anything worth remembering about this one?"></textarea>
-      <p id="jsaved" aria-live="polite"></p>
-    </div>
   </div>
 </section>
+</div>
 
 <style>
-.stats{padding-block:28px}
+.stats{padding-block:24px 0}
 .stats h2{font-size:32px;margin-bottom:6px}
 .sub{font-size:22px;margin:28px 0 8px}
+.since{background:var(--card);border-radius:12px;padding:12px 16px;margin:14px 0 0}
+.focus{background:#0a0c0b;color:#f1f4f2;border:2px solid var(--mint);border-radius:16px;padding:20px 22px;margin:16px 0}
+.focus small{display:block;color:var(--mint);font-weight:600;font-size:13px;margin-bottom:6px}
+.focus p{margin:0;font-size:19px;line-height:1.4}
+.focus p+p{margin-top:8px;font-size:15px;color:#c9d2cd}
+.coach{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+@media(max-width:800px){.coach{grid-template-columns:minmax(0,1fr)}}
+.coach>div{background:var(--card);border-radius:12px;padding:16px;border-top:4px solid}
+.coach .good{border-color:var(--up)}.coach .bad{border-color:var(--down)}
+.coach h3{font-size:18px;margin-bottom:6px}
+.coach ul{margin:0;padding-inline-start:20px}
+.coach li{margin:8px 0}
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}
 @media(max-width:700px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .kpis div{background:var(--card);border-radius:12px;padding:14px}
@@ -196,30 +214,36 @@ select,input[type=number]{min-height:44px;border-radius:10px;border:1px solid va
 .eq{background:var(--card);border-radius:12px;padding:14px}
 .eq h3{font-size:18px}
 #eq{display:block;width:100%;height:200px;margin-top:8px}
-#insights{margin:0;padding-inline-start:20px;max-width:75ch}
-#insights li{margin:8px 0}
-#insights b{font-weight:600}
+details.more{margin-top:24px;border-top:1px solid var(--line)}
+details.more>summary{cursor:pointer;font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:20px;min-height:56px;display:flex;align-items:center}
 table{width:100%;border-collapse:collapse;font-size:15px}
 th,td{text-align:start;padding:8px 10px;border-bottom:1px solid var(--line)}
 th{color:var(--mute);font-weight:500;font-size:13px}
 tr.gh th{color:var(--ink);font-size:15px;font-weight:600;padding-top:20px}
 .foot{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;padding-block:20px 40px;color:var(--mute);font-size:13px}
 </style>
+<div id="v-review" hidden>
 <section class="wrap stats">
-  <h2>Your trading report</h2>
-  <p class="mute" style="margin:0">Built automatically from every trade you take. It fills in as you play.</p>
+  <h2>Review</h2>
+  <p class="mute" style="margin:0">Built automatically from every trade you take.</p>
+  <p class="since" id="since" hidden></p>
+  <div class="focus" id="focus"></div>
+  <div class="coach" id="coach">
+    <div class="good"><h3>Doing right</h3><ul id="right"></ul></div>
+    <div class="bad"><h3>Costing you</h3><ul id="wrong"></ul></div>
+  </div>
   <div class="kpis" id="kpis"></div>
   <div class="eq"><h3>Equity curve</h3><canvas id="eq" aria-label="Cumulative P&amp;L after each session"></canvas></div>
-  <h3 class="sub">What the numbers say</h3>
-  <ul id="insights"></ul>
-  <h3 class="sub">Breakdown by trade</h3>
-  <p class="mute" style="margin:0 0 10px">Profit factor is gross wins divided by gross losses. Above 1 makes money.</p>
-  <table class="stack"><thead><tr><th>Group</th><th>Trades</th><th>Win rate</th><th>P&amp;L</th><th>Avg per trade</th><th>Profit factor</th></tr></thead><tbody id="bbody"></tbody></table>
   <h3 class="sub">Session log</h3>
   <table class="stack">
     <thead><tr><th>Session</th><th>Size</th><th>P&amp;L</th><th>Trades</th><th>Day type</th><th>Takeaway</th><th>State &amp; note</th><th>Chart</th></tr></thead>
-    <tbody id="hbody"><tr><td colspan="8" class="mute">No sessions yet. Deal one above.</td></tr></tbody>
+    <tbody id="hbody"><tr><td colspan="8" class="mute">No sessions yet. Deal one in Train.</td></tr></tbody>
   </table>
+  <details class="more"><summary>All numbers and breakdowns</summary>
+    <div class="kpis" id="kpis2"></div>
+    <p class="mute" style="margin:0 0 10px">Per trade. Profit factor is gross wins divided by gross losses. Above 1 makes money.</p>
+    <table class="stack"><thead><tr><th>Group</th><th>Trades</th><th>Win rate</th><th>P&amp;L</th><th>Avg per trade</th><th>Profit factor</th></tr></thead><tbody id="bbody"></tbody></table>
+  </details>
   <div class="foot">
     <div><span id="dsrc">Real NQ futures 1-minute bars (Yahoo Finance). Moves inside each bar are estimated from its open, high, low and close, so fills are approximate. 0.25 pt slippage per side, no commissions.</span><br><b id="sync" style="font-weight:600">Your history is saved on this device. Export it to back it up or move it to another device.</b></div>
     <div style="display:flex;flex-wrap:wrap;gap:8px"><button id="exp">Export history</button><button id="imp">Import history</button><button id="reset">Reset stats</button></div>
@@ -231,11 +255,12 @@ tr.gh th{color:var(--ink);font-size:15px;font-weight:600;padding-top:20px}
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="impgo">Import</button><button id="impno">Cancel</button></div>
     <p id="impmsg" class="mute" style="margin-bottom:0" aria-live="polite"></p>
   </div>
-  <div id="confirm" class="box" hidden>
+  <div id="confirm" class="box" hidden style="margin-bottom:40px">
     <p style="margin-top:0">Reset all stats and reshuffle the deck? This deletes every logged session on this device. It can't be undone, so export first if you want a copy.</p>
     <div style="display:flex;gap:8px"><button id="yes">Yes, reset</button><button id="no">Cancel</button></div>
   </div>
 </section>
+</div>
 
 <script>
 {
@@ -302,7 +327,8 @@ function deal(){
   G = {s, idx, path, k: 0, acc: 0, pos: 0, entry: 0, real: 0, out: false, run: true, paused: false,
        pv: +$('size').value, max: Math.max(50, +$('maxl').value || 1000), log: [], tr: null,
        sizeLabel: $('size').selectedOptions[0].textContent.split(' (')[0]};
-  $('result').hidden = true; JH = null;
+  $('result').hidden = true; $('quick').hidden = true; $('backrev').hidden = true; details(false); JH = null;
+  view('train');
   $('sname').textContent = 'Hidden';
   buttons(); stats(); prev = performance.now(); wake(true);
   if (matchMedia('(max-width: 900px)').matches) document.querySelector('.game').scrollIntoView({block: 'start'});
@@ -411,34 +437,41 @@ function finish(){
   $('sname').textContent = G.s.k === 'Morning' ? 'NY open' : 'Evening open';
   showResult(rec);
   buttons(); stats(); draw();
-  $('result').scrollIntoView({behavior: 'smooth', block: 'start'});
+  $('quick').scrollIntoView({behavior: 'smooth', block: 'nearest'});
+}
+// the full analysis, trade table and note for the session on screen
+function details(open){
+  $('more').setAttribute('aria-expanded', open);
+  $('more').textContent = open ? 'Hide details' : 'Details';
+  $('result').hidden = !open || !JH;
 }
 
 function showResult(h){
   const name = h.k === 'Morning' ? 'NY open' : 'Evening open';
   $('reveal').textContent = name + ' · ' + h.when + ' · ' + (h.k === 'Morning' ? '9:30–9:45 AM' : '6:00–6:15 PM') + ' ET';
-  $('rhead').textContent = h.out ? 'Max loss hit' : h.pnl > 0 ? 'Green session' : h.pnl === 0 ? 'Flat session' : 'Red session';
-  const big = $('rbig'); big.textContent = sgn(h.pnl) + money(h.pnl); big.className = h.pnl >= 0 ? 'rup' : 'rdown';
+  const big = $('rbig'); big.textContent = sgn(h.pnl) + money(h.pnl); big.className = h.pnl >= 0 ? 'up' : 'down';
+  $('qtake').textContent = h.take || '';
   $('rline').textContent = h.n + ' trade' + (h.n === 1 ? '' : 's') + ' at ' + h.size + ' · ' + h.type + ' session';
   $('analysis').innerHTML = h.a ? safeA(h.a) : '<li>This session was played before the analysis was saved with the log, so only its result is shown.</li>';
   const T = (h.t || []).map(t => tradeOf(t, h));
   $('ttable').hidden = !T.length;
-  $('tbody').innerHTML = T.map((t, i) => '<tr><td>' + (i + 1) + '</td><td class="' + (t.d > 0 ? 'rup' : 'rdown') + '">' + (t.d > 0 ? 'Long' : 'Short') + '</td><td>' + clock(h.k, t.ek) + '</td><td>' + dur(t.xk - t.ek) + '</td><td>' + (+t.ep).toFixed(2) + ' → ' + (+t.xp).toFixed(2) + '</td><td class="' + (t.pnl > 0 ? 'rup' : 'rdown') + '">' + sgn(t.pnl) + money(t.pnl) + '</td><td>' + (t.mfe == null ? '–' : '+' + pts(t.mfe)) + '</td><td>' + (t.mae == null ? '–' : t.mae < 0 ? '−' + pts(-t.mae) : pts(0)) + '</td></tr>').join('');
+  $('tbody').innerHTML = T.map((t, i) => '<tr><td>' + (i + 1) + '</td><td class="' + (t.d > 0 ? 'up' : 'down') + '">' + (t.d > 0 ? 'Long' : 'Short') + '</td><td>' + clock(h.k, t.ek) + '</td><td>' + dur(t.xk - t.ek) + '</td><td>' + (+t.ep).toFixed(2) + ' → ' + (+t.xp).toFixed(2) + '</td><td class="' + (t.pnl > 0 ? 'up' : 'down') + '">' + sgn(t.pnl) + money(t.pnl) + '</td><td>' + (t.mfe == null ? '–' : '+' + pts(t.mfe)) + '</td><td>' + (t.mae == null ? '–' : t.mae < 0 ? '−' + pts(-t.mae) : pts(0)) + '</td></tr>').join('');
   JH = h; jshow();
-  $('result').hidden = false;
+  $('quick').hidden = false;
+  details($('more').getAttribute('aria-expanded') === 'true');
 }
 // reopen a logged session: full chart with its trades marked, plus its analysis, trades and state
 function review(h){
   if (G && G.run) return;
   const s = h.id ? SESS.find(x => x.d + '|' + x.k === h.id) : (SESS[h.i] && SESS[h.i].k === h.k ? SESS[h.i] : null);
-  showResult(h);
+  view('train'); details(true); showResult(h); $('backrev').hidden = false;
   if (!s){ $('analysis').insertAdjacentHTML('beforeend', '<li>This session is no longer in the data set, so its chart can\'t be shown.</li>'); return; }
   const path = []; for (const b of s.b) for (const p of barPath(b)) path.push(p);
   G = {s, idx: SESS.indexOf(s), path, k: path.length - 1, acc: 0, pos: 0, entry: 0, real: h.pnl, out: !!h.out, run: false, paused: false,
        pv: h.pv, max: h.mx || 1000, tr: null, sizeLabel: h.size, log: (h.t || []).map(t => tradeOf(t, h))};
   $('sname').textContent = 'Review';
   buttons(); hud(); draw();
-  document.querySelector('.game').scrollIntoView({behavior: 'smooth', block: 'start'});
+  scrollTo({top: 0, behavior: 'smooth'});
 }
 function jshow(){
   const j = (JH && JH.j) || {};
@@ -508,38 +541,165 @@ function allTrades(){
   });
   return T;
 }
-function insights(T, A){
-  if (A.n < 5) return ['Insights start after 5 trades. You have ' + A.n + ' so far.'];
-  const out = [];
-  out.push('You win <b>' + pct(A.win) + '</b> of your trades, and your average win is ' + (A.al ? '<b>' + (A.aw / A.al).toFixed(1) + '×</b> your average loss' : 'unmatched by any loss yet') + '. That works out to <b>' + sgn(A.avg) + money(A.avg) + '</b> per trade.');
-  const B = [];
-  for (const [g, f, ord] of BK) for (const k of ord){ const x = T.filter(t => f(t) === k); if (x.length >= 3 && x.length < T.length) B.push({g, k, s: summ(x)}); }
-  if (B.length > 1){
-    B.sort((a, b) => b.s.avg - a.s.avg);
-    const hi = B[0], lo = B[B.length - 1];
-    if (hi.s.avg > 0) out.push('Strongest spot: <b>' + esc(hi.k) + '</b> (' + esc(hi.g.toLowerCase()) + '), ' + sgn(hi.s.avg) + money(hi.s.avg) + ' per trade over ' + hi.s.n + ' trades.');
-    if (lo.s.avg < 0) out.push('Weakest spot: <b>' + esc(lo.k) + '</b> (' + esc(lo.g.toLowerCase()) + '), ' + money(lo.s.avg) + ' per trade over ' + lo.s.n + ' trades. Skipping these would have saved ' + money(-lo.s.pnl) + '.');
-  }
+// ---------- coaching: what's working, what's costing you, and one thing to focus on ----------
+// each finding: key (to follow it across reviews), good or bad, impact in $ (for ranking), the evidence, and what to do about it.
+// vals holds each measured number, so a later review can show how it moved.
+const ACT = {
+  'Open': k => 'Trade the ' + k + ' at 1 MNQ only, or skip it, until it turns green.',
+  'Day type': k => 'In the first minutes, if the open looks like ' + (k === 'Trend' ? 'a trend, stop fading it' : 'chop, take one trade at most') + '.',
+  'Side': k => 'Only take ' + k.toLowerCase() + 's when the session is clearly moving that way.',
+  'Session direction': k => k === 'Against the session' ? 'Stop fading the move. Trade with the direction the session is going.' : 'Your with-the-move entries are losing. Wait for a pullback before joining.',
+  'Entry time': k => 'Stay flat during ' + k.toLowerCase() + ' of the session.',
+  'State': k => 'When you feel ' + k + ', sit the session out or trade 1 MNQ.'
+};
+function coach(T, H, lo){
+  const min = lo ? 2 : 3, items = [], vals = {};
   const W = T.filter(t => t.pnl > 0), L = T.filter(t => t.pnl <= 0);
-  if (W.length >= 2 && L.length >= 2){
-    const hw = Math.round(W.reduce((a, t) => a + t.xk - t.ek, 0) / W.length), hl = Math.round(L.reduce((a, t) => a + t.xk - t.ek, 0) / L.length);
-    out.push(hl > hw * 1.3 ? 'You hold losers longer than winners (' + dur(hl) + ' vs ' + dur(hw) + ' on average). Cutting losers sooner is the quickest fix.' : 'You hold winners at least as long as losers (' + dur(hw) + ' vs ' + dur(hl) + ' on average). That\'s the right way round.');
+  const hold = t => t.xk - t.ek, avg = (a, f) => a.reduce((s, x) => s + f(x), 0) / a.length;
+  // cutting losers
+  if (W.length >= min && L.length >= min){
+    const hw = avg(W, hold), hl = avg(L, hold), r = hl / Math.max(1, hw);
+    vals.hold = {v: r, up: false, txt: 'losers held ' + r.toFixed(1) + '× as long as winners'};
+    const late = L.filter(t => hold(t) > hw), cost = -late.reduce((s, t) => s + t.pnl, 0);
+    if (r > 1.3) items.push({key: 'hold', bad: 1, impact: cost * 0.5, title: 'Holding losers too long',
+      why: 'You hold losers ' + dur(Math.round(hl)) + ' on average and winners ' + dur(Math.round(hw)) + '. Losers held past ' + dur(Math.round(hw)) + ' cost you ' + money(cost) + '.',
+      act: 'If a trade isn\'t working by ' + dur(Math.max(15, Math.round(hw))) + ', get out.'});
+    else if (r <= 1) items.push({key: 'hold', bad: 0, impact: 50, title: 'Cutting losers quickly', why: 'Losers last ' + dur(Math.round(hl)) + ' on average, winners ' + dur(Math.round(hw)) + '. That\'s the right way round.'});
   }
+  // size of wins against losses
+  if (W.length >= min && L.length >= min){
+    const aw = avg(W, t => t.pnl), al = -avg(L, t => t.pnl), r = aw / Math.max(1, al);
+    vals.rr = {v: r, up: true, txt: 'average win ' + r.toFixed(1) + '× average loss'};
+    const win = W.length / T.length;
+    if (r < 1 && r * win < (1 - win)) items.push({key: 'rr', bad: 1, impact: (al - aw) * W.length, title: 'Wins smaller than losses',
+      why: 'Your average win is ' + money(aw) + ' and your average loss is ' + money(al) + '. At a ' + pct(win) + ' win rate that loses money.',
+      act: 'Let winners run to at least the size of your average loss (' + money(al) + ') before taking them.'});
+    else if (r >= 1.5) items.push({key: 'rr', bad: 0, impact: (aw - al) * W.length, title: 'Big winners, small losers', why: 'Your average win (' + money(aw) + ') is ' + r.toFixed(1) + '× your average loss (' + money(al) + ').'});
+  }
+  // open profit kept
   const M = T.filter(t => t.mfe != null && t.mfe > 0);
-  if (M.length >= 3){
-    const best = M.reduce((a, t) => a + t.mfe, 0), kept = M.reduce((a, t) => a + Math.max(0, Math.min((t.xp - t.ep) * t.d, t.mfe)), 0);
-    out.push('Your trades reached <b>' + pts(best) + '</b> of open profit in total and you kept <b>' + pct(kept / best) + '</b> of it' + (kept / best < 0.4 ? '. Most of the move is leaking out before your exits.' : '.'));
+  if (M.length >= min){
+    const best = M.reduce((s, t) => s + t.mfe * t.h.pv, 0), kept = M.reduce((s, t) => s + Math.max(0, Math.min((t.xp - t.ep) * t.d, t.mfe)) * t.h.pv, 0), r = kept / best;
+    vals.keep = {v: r, up: true, txt: pct(r) + ' of open profit kept'};
+    if (r < 0.4) items.push({key: 'keep', bad: 1, impact: (best - kept) * 0.3, title: 'Giving back open profit',
+      why: 'Your trades were up ' + money(best) + ' at their best and you kept ' + money(kept) + ' (' + pct(r) + ').',
+      act: 'Once a trade is up a few points, move your mental stop to break-even and take profit into the next push.'});
+    else if (r >= 0.6) items.push({key: 'keep', bad: 0, impact: kept * 0.3, title: 'Banking your profit', why: 'You keep ' + pct(r) + ' of the open profit your trades reach.'});
   }
+  // re-entries soon after a losing exit
   const R = T.filter(t => t.re);
-  if (R.length >= 2){ const s = summ(R); out.push('<b>' + R.length + ' trades</b> came within 2 minutes of a losing exit, for ' + sgn(s.pnl) + money(s.pnl) + ' in total.'); }
-  return out;
+  if (R.length >= 2){
+    const s = summ(R);
+    vals.re = {v: s.avg, up: true, money: 1, txt: 'quick re-entries averaged ' + sgn(s.avg) + money(s.avg)};
+    if (s.pnl < 0) items.push({key: 're', bad: 1, impact: -s.pnl, title: 'Jumping back in after a loss',
+      why: R.length + ' trades came within 2 minutes of a losing exit and lost ' + money(-s.pnl) + ' together.',
+      act: 'After a losing trade, take your hands off for 2 minutes before the next entry.'});
+    else if (s.pnl > 0 && R.length >= 3) items.push({key: 're', bad: 0, impact: s.pnl * 0.5, title: 'Resetting well after losses', why: 'Trades taken soon after a loss made ' + money(s.pnl) + '. A loss isn\'t knocking you off.'});
+  }
+  // max loss hits
+  const out = H.filter(h => h.out);
+  if (H.length >= (lo ? 1 : 3)){
+    vals.out = {v: out.length / H.length, up: false, txt: 'max loss hit in ' + pct(out.length / H.length) + ' of sessions'};
+    if (out.length) items.push({key: 'out', bad: 1, impact: -out.reduce((s, h) => s + h.pnl, 0) * 0.5, title: 'Hitting max loss',
+      why: 'You hit your max loss in ' + out.length + ' of ' + H.length + ' sessions, for ' + money(-out.reduce((s, h) => s + h.pnl, 0)) + '.',
+      act: 'Two losing trades in a row ends the session for you. Press Next.'});
+  }
+  // busy sessions vs quiet ones
+  const busy = H.filter(h => h.n >= 4), calm = H.filter(h => h.n >= 1 && h.n <= 2);
+  if (busy.length >= min && calm.length >= min){
+    const b = avg(busy, h => h.pnl), c = avg(calm, h => h.pnl);
+    vals.busy = {v: b, up: true, money: 1, txt: 'sessions with 4+ trades averaged ' + sgn(b) + money(b)};
+    if (b < c && b < 0) items.push({key: 'busy', bad: 1, impact: (c - b) * busy.length, title: 'Overtrading',
+      why: 'Sessions with 4 or more trades average ' + money(b) + '. Sessions with 1 or 2 average ' + sgn(c) + money(c) + '.',
+      act: 'Cap yourself at 3 trades per session.'});
+    else if (b > c && b > 0) items.push({key: 'busy', bad: 0, impact: (b - c) * busy.length, title: 'Pressing when it\'s working', why: 'Your busier sessions (4+ trades) average ' + sgn(b) + money(b) + '.'});
+  }
+  // groups: where the edge is and where it leaks
+  for (const [g, f, ord] of BK){
+    if (g === 'After a loss' || g === 'Hold time') continue; // covered by the re-entry and cutting-losers checks
+    for (const k of ord){
+      const x = T.filter(t => f(t) === k);
+      if (x.length < min || x.length === T.length) continue;
+      const s = summ(x), key = 'b:' + g + ':' + k, name = g === 'State' ? 'Feeling ' + k : k;
+      vals[key] = {v: s.avg, up: true, money: 1, txt: name.toLowerCase() + ' trades averaged ' + sgn(s.avg) + money(s.avg)};
+      if (s.pnl < 0 && s.avg < 0) items.push({key, bad: 1, impact: -s.pnl, title: name + ' (' + g.toLowerCase() + ')',
+        why: s.n + ' trades, ' + pct(s.win) + ' winners, ' + money(s.pnl) + ' in total (' + money(s.avg) + ' a trade).', act: ACT[g] ? ACT[g](k) : 'Cut back on ' + k + ' trades.'});
+      else if (s.pnl > 0 && s.pf >= 1.3) items.push({key, bad: 0, impact: s.pnl, title: name + ' (' + g.toLowerCase() + ')',
+        why: s.n + ' trades, ' + pct(s.win) + ' winners, ' + sgn(s.pnl) + money(s.pnl) + ' in total.'});
+    }
+  }
+  // getting better or worse
+  if (H.length >= 15){
+    const a = avg(H.slice(0, 10), h => h.pnl), b = avg(H.slice(10), h => h.pnl);
+    if (a > b + 20 && a > 0) items.push({key: 'trend', bad: 0, impact: (a - b) * 5, title: 'Improving', why: 'Your last 10 sessions average ' + sgn(a) + money(a) + ', up from ' + sgn(b) + money(b) + ' before.'});
+  }
+  const bad = items.filter(i => i.bad).sort((a, b) => b.impact - a.impact), good = items.filter(i => !i.bad).sort((a, b) => b.impact - a.impact);
+  return {bad, good, vals};
 }
+// how a measured number moved: better, worse, or about the same
+function moved(was, now){
+  const d = now.v - was.v, tol = now.money ? 15 : Math.abs(was.v) * 0.1 + 0.02;
+  if (Math.abs(d) <= tol) return 'about the same';
+  return (d > 0) === now.up ? 'better' : 'worse';
+}
+let RV; try { RV = JSON.parse(localStorage.getItem('st-review')) || {}; } catch (e) { RV = {}; }
+function renderCoach(){
+  const H = S.hist, T = allTrades();
+  if (T.length < 5){
+    $('focus').innerHTML = '<small>Your focus</small><p>Play a few sessions first.</p><p>Coaching starts after 5 trades. You have ' + T.length + ' so far.</p>';
+    $('coach').hidden = true; $('since').hidden = true; return null;
+  }
+  const C = coach(T, H);
+  $('coach').hidden = false;
+  const li = (x, act) => '<li><b>' + esc(x.title) + '.</b> ' + esc(x.why) + (act && x.act ? ' <span class="mute">' + esc(x.act) + '</span>' : '') + '</li>';
+  $('right').innerHTML = C.good.slice(0, 3).map(x => li(x)).join('') || '<li class="mute">Nothing stands out as a strength yet. Keep playing.</li>';
+  $('wrong').innerHTML = C.bad.slice(0, 3).map(x => li(x, true)).join('') || '<li class="mute">No leaks stand out. Keep doing what you\'re doing.</li>';
+  const F = C.bad[0];
+  $('focus').innerHTML = F ? '<small>Your focus for the next 10 sessions</small><p>' + esc(F.act) + '</p><p>Why: ' + esc(F.why) + '</p>'
+    : '<small>Your focus</small><p>Keep doing what\'s working' + (C.good[0] ? ': ' + esc(C.good[0].title.toLowerCase()) : '') + '.</p><p>Nothing is clearly costing you money right now.</p>';
+  return {C, F};
+}
+// "since your last review": what the sessions played since then say, and whether the focus you were given moved
+function since(R){
+  const fresh = S.hist.filter(h => h.ts > (RV.ts || 0));
+  if (!RV.ts || !fresh.length){ $('since').hidden = !RV.last; if (RV.last) $('since').innerHTML = RV.last; return; }
+  const tot = fresh.reduce((s, h) => s + h.pnl, 0), g = fresh.filter(h => h.pnl > 0).length;
+  let html = '<b>Since your last review:</b> ' + fresh.length + ' session' + (fresh.length === 1 ? '' : 's') + ', <span class="' + (tot >= 0 ? 'up' : 'down') + '">' + sgn(tot) + money(tot) + '</span>, ' + g + ' green.';
+  if (RV.focus){
+    const Tn = []; for (const h of fresh) if (h.t) h.t.forEach((x, i) => { const t = tradeOf(x, h); if (i){ const p = tradeOf(h.t[i - 1], h); t.re = p.pnl < 0 && t.ek - p.xk <= 120; } Tn.push(t); });
+    const now = coach(Tn, fresh, true).vals[RV.focus.key];
+    html += ' Your focus was <b>' + esc(RV.focus.title.toLowerCase()) + '</b>: ' + (now ? 'before, ' + esc(RV.focus.txt) + '; since then, ' + esc(now.txt) + ' (' + moved(RV.focus, now) + ').' : 'not enough trades since then to tell yet.');
+  }
+  $('since').innerHTML = html; $('since').hidden = false;
+  RV.last = html;
+}
+function markReviewed(R){
+  RV.ts = Date.now();
+  if (R && R.F && R.C.vals[R.F.key]){ const v = R.C.vals[R.F.key]; RV.focus = {key: R.F.key, title: R.F.title, v: v.v, up: v.up, money: v.money, txt: v.txt}; }
+  else delete RV.focus;
+  try { localStorage.setItem('st-review', JSON.stringify(RV)); } catch (e) {}
+  badge();
+}
+function badge(){
+  const n = S.hist.filter(h => h.ts > (RV.ts || 0)).length, d = $('revdot');
+  d.textContent = n; d.setAttribute('aria-label', n + ' new session' + (n === 1 ? '' : 's'));
+  d.hidden = !n || !$('v-review').hidden;
+}
+// tabs
+function view(name){
+  const rev = name === 'review';
+  if (rev && G && G.run && !G.paused){ G.paused = true; buttons(); }
+  $('v-train').hidden = rev; $('v-review').hidden = !rev;
+  $(rev ? 'tab-review' : 'tab-train').setAttribute('aria-current', 'page'); $(rev ? 'tab-train' : 'tab-review').removeAttribute('aria-current');
+  if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
+  if (rev){ stats(); const R = renderCoach(); since(R); markReviewed(R); drawEq(); scrollTo(0, 0); }
+  else { draw(); badge(); }
+}
+addEventListener('hashchange', () => view(location.hash === '#review' ? 'review' : 'train'));
 function stats(){
   const H = S.hist, n = H.length, tot = H.reduce((a, h) => a + h.pnl, 0), w = H.filter(h => h.pnl > 0).length;
   $('hn').textContent = n;
   const ht = $('ht'); ht.textContent = sgn(tot) + money(tot);
-  $('hw').textContent = n ? pct(w / n) : '–';
-  $('ha').textContent = n ? sgn(tot / n) + money(tot / n) : '–';
   $('hd').textContent = SESS.length ? deckLeft() : '–';
   const T = allTrades(), A = summ(T);
   // equity curve and drawdown, oldest session first
@@ -550,13 +710,14 @@ function stats(){
     ['Trade win rate', A.n ? pct(A.win) : '–', A.n ? A.w + ' of ' + A.n + ' trades' : 'No trades yet'],
     ['Profit factor', A.n ? pfx(A.pf) : '–', 'Gross wins ÷ gross losses', A.n ? (A.pf >= 1 ? 'up' : 'down') : 'mute'],
     ['Expectancy', A.n ? sgn(A.avg) + money(A.avg) : '–', 'Average P&L per trade', A.n ? (A.avg >= 0 ? 'up' : 'down') : 'mute'],
-    ['Average win', A.w ? money(A.aw) : '–', A.w ? A.w + ' winners' : 'No winners yet', A.w ? 'up' : 'mute'],
-    ['Average loss', A.l ? money(-A.al) : '–', A.l ? A.l + ' losers' : 'No losers yet', A.l ? 'down' : 'mute'],
     ['Max drawdown', n ? (dd ? money(-dd) : '$0') : '–', 'Peak to trough, by session', dd ? 'down' : 'mute'],
-    ['Green sessions', n ? pct(w / n) : '–', n ? w + ' of ' + n : 'No sessions yet']
+    ['Green sessions', n ? pct(w / n) : '–', n ? w + ' of ' + n : 'No sessions yet'],
+    ['Avg per session', n ? sgn(tot / n) + money(tot / n) : '–', 'Net P&L ÷ sessions', n ? (tot >= 0 ? 'up' : 'down') : 'mute'],
+    ['Average win', A.w ? money(A.aw) : '–', A.w ? A.w + ' winners' : 'No winners yet', A.w ? 'up' : 'mute'],
+    ['Average loss', A.l ? money(-A.al) : '–', A.l ? A.l + ' losers' : 'No losers yet', A.l ? 'down' : 'mute']
   ];
-  $('kpis').innerHTML = K.map(([a, b, c, cl]) => '<div><small>' + a + '</small><b class="' + (cl || '') + '">' + b + '</b><span>' + c + '</span></div>').join('');
-  $('insights').innerHTML = insights(T, A).map(x => '<li>' + x + '</li>').join('');
+  const kp = K => K.map(([a, b, c, cl]) => '<div><small>' + a + '</small><b class="' + (cl || '') + '">' + b + '</b><span>' + c + '</span></div>').join('');
+  $('kpis').innerHTML = kp(K.slice(0, 4)); $('kpis2').innerHTML = kp(K.slice(4));
   const rows = [];
   for (const [g, f, ord] of BK){
     const part = [];
@@ -572,8 +733,9 @@ function stats(){
   $('hbody').innerHTML = n ? H.map((h, i) => {
     const j = h.j || {}, note = j.note ? (j.note.length > 90 ? j.note.slice(0, 90) + '…' : j.note) : '';
     return '<tr><td>' + esc((h.k === 'Morning' ? 'NY open' : 'Evening open') + ', ' + h.when) + '</td><td>' + esc(h.size) + '</td><td class="' + (h.pnl >= 0 ? 'up' : 'down') + '">' + sgn(h.pnl) + money(h.pnl) + '</td><td>' + esc(h.n) + '</td><td>' + esc(h.type) + '</td><td>' + esc(h.take) + '</td><td>' + esc(j.mood || '') + (note ? (j.mood ? '<br>' : '') + '<span class="mute">' + esc(note) + '</span>' : '') + '</td><td><button type="button" class="rv" data-h="' + i + '"' + (live || !SESS.length ? ' disabled' : '') + '>Review</button></td></tr>';
-  }).join('') : '<tr><td colspan="8" class="mute">No sessions yet. Deal one above.</td></tr>';
-  drawEq();
+  }).join('') : '<tr><td colspan="8" class="mute">No sessions yet. Deal one in Train.</td></tr>';
+  drawEq(); badge();
+  if (!$('v-review').hidden) renderCoach();
 }
 
 // ---------- equity curve ----------
@@ -695,6 +857,9 @@ new MutationObserver(redraw).observe(document.documentElement, {attributes: true
 
 // ---------- events ----------
 $('start').addEventListener('click', deal);
+$('next').addEventListener('click', deal);
+$('more').addEventListener('click', () => { const open = $('more').getAttribute('aria-expanded') !== 'true'; details(open); if (open) $('result').scrollIntoView({behavior: 'smooth', block: 'start'}); });
+$('backrev').addEventListener('click', () => { location.hash = '#review'; });
 $('buy').addEventListener('click', () => act(G && G.pos === -1 ? 0 : 1));
 $('sell').addEventListener('click', () => act(G && G.pos === 1 ? 0 : -1));
 $('flat').addEventListener('click', () => act(0));
@@ -702,7 +867,8 @@ $('skip').addEventListener('click', skip);
 $('pause').addEventListener('click', () => { if (G && G.run){ G.paused = !G.paused; buttons(); } });
 document.addEventListener('keydown', e => {
   if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === ' ' && e.target.closest && e.target.closest('#result, #hbody')) return;
+  if ($('v-train').hidden) return; // keys only drive the Train tab
+  if (e.key === ' ' && e.target.closest && e.target.closest('button, summary, #result')) return;
   const k = e.key.toLowerCase();
   if (/^[1-6]$/.test(k) && JH && !(G && G.run)) setMood(MOODS[+k - 1]);
   else if (k === 'b') $('buy').click(); else if (k === 's') $('sell').click(); else if (k === 'f') $('flat').click();
@@ -713,7 +879,9 @@ document.addEventListener('keydown', e => {
 $('reset').addEventListener('click', () => { $('confirm').hidden = false; });
 $('no').addEventListener('click', () => { $('confirm').hidden = true; });
 $('yes').addEventListener('click', () => {
-  S = {seen: [], hist: []}; save(); JH = null; $('result').hidden = true; $('confirm').hidden = true; stats(); });
+  S = {seen: [], hist: []}; save(); JH = null; $('result').hidden = true; $('quick').hidden = true; $('confirm').hidden = true;
+  RV = {}; try { localStorage.removeItem('st-review'); } catch (e) {}
+  stats(); view('review'); });
 
 // state chips and note
 const chips = document.querySelector('.chips');
@@ -787,7 +955,7 @@ $('impgo').addEventListener('click', async () => {
 // ---------- installable and offline ----------
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
-stats(); buttons(); draw();
+stats(); buttons(); view(location.hash === '#review' ? 'review' : 'train');
 fetch('sessions.json').then(r => r.json()).then(d => {
   SESS = d;
   const first = d[0].d, last = d[d.length - 1].d;
