@@ -393,7 +393,7 @@ function deal(){
   $('sname').textContent = 'Hidden';
   buttons(); stats(); prev = performance.now(); wake(true);
   if (matchMedia('(max-width: 900px)').matches) document.querySelector('.game').scrollIntoView({block: 'start'});
-  cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
+  saveLive(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
 }
 const sid = s => s.d + '|' + s.k;
 const deckSet = () => { const w = $('which').value; return SESS.filter(s => !w || s.k === w); };
@@ -408,6 +408,7 @@ async function wake(on){
 }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden' && G && G.run && !G.paused){ G.paused = true; buttons(); }
+  if (document.visibilityState === 'hidden') saveLive();
   if (document.visibilityState === 'visible' && G && G.run) wake(true);
 });
 const bar = () => Math.floor(G.k / TICKS);
@@ -424,7 +425,7 @@ function spd(){
   const e = $('spd'); if (!G || !G.run){ e.textContent = ''; return; }
   if (G.prep){ const s = Math.ceil((G.prepEnd - performance.now()) / 1000); e.textContent = isFinite(s) ? '· study the chart, starts in ' + Math.max(0, s) + 's' : '· study the chart, press Start now when ready'; e.className = 'spd'; return; }
   const x = 60 / rate(), t = x <= 1 ? 'real time' : x + '×';
-  e.textContent = '· ' + (G.paused ? 'paused' : (G.pos ? 'in a trade, ' : 'flat, ') + t); e.className = 'spd' + (G.pos || G.paused ? '' : ' fast');
+  e.textContent = '· ' + (G.paused ? (G.resumed ? 'paused where you left off, press Resume' : 'paused') : (G.pos ? 'in a trade, ' : 'flat, ') + t); e.className = 'spd' + (G.pos || G.paused ? '' : ' fast');
 }
 const SIZES = {2: '1 MNQ', 4: '2 MNQ', 6: '3 MNQ', 10: '5 MNQ', 20: '1 NQ', 40: '2 NQ'};
 const sizeName = pv => SIZES[pv] || '$' + pv + '/pt';
@@ -442,15 +443,41 @@ function act(d){
   const p = cur();
   if (G.pos && (d === 0 || d === -G.pos)) closeTrade(p, false);
   else if (!G.pos && d){ G.tpv = +$('size').value; G.pos = d; G.entry = p; G.real -= SLIP * G.tpv; G.tr = {d, eb: bar(), ek: G.k, ep: p, mfe: 0, mae: 0, pv: G.tpv}; }
-  buttons(); hud(); draw();
+  buttons(); hud(); draw(); saveLive();
 }
-function startNow(){ if (!G || !G.prep) return; G.prep = false; G.paused = false; prev = performance.now(); buttons(); }
+function startNow(){ if (!G || !G.prep) return; G.prep = false; G.paused = false; prev = performance.now(); buttons(); saveLive(); }
 function skip(){
   if (!G || !G.run || G.pos || G.paused || G.out) return;
   G.k = Math.min(G.path.length - 1, G.k + TICKS);
-  G.acc = 0; hud(); draw();
+  G.acc = 0; hud(); draw(); saveLive();
 }
 
+// ---------- resume after a full close: the live session is saved as it plays and comes back, paused, on the next open
+const LIVEKEY = KEY + '-live';
+let liveT = 0, resumed = false;
+function saveLive(){
+  if (!G || !G.run) return;
+  liveT = Date.now();
+  const x = {id: sid(G.s), m: G.s.m || 'NQ', path: G.path, k: G.k, pos: G.pos, entry: G.entry, real: G.real, out: G.out, pace: G.pace, pv: G.pv, tpv: G.tpv, max: G.max, log: G.log, tr: G.tr, prep: !!G.prep, at: Date.now()};
+  try { localStorage.setItem(LIVEKEY, JSON.stringify(x)); } catch (e) {}
+}
+function dropLive(){ try { localStorage.removeItem(LIVEKEY); } catch (e) {} }
+function liveSaved(){ try { return JSON.parse(localStorage.getItem(LIVEKEY) || 'null'); } catch (e) { return null; } }
+function resumeLive(){
+  if (resumed || (G && G.run)) return;
+  const x = liveSaved(); if (!x || !Array.isArray(x.path)){ resumed = true; return; }
+  const s = SESS.find(v => sid(v) === x.id);
+  if (!s) return;
+  resumed = true;
+  if (typeof useMkt === 'function') useMkt(x.m);
+  G = {s, idx: SESS.indexOf(s), path: x.path, k: x.k, acc: 0, pos: x.pos, entry: x.entry, real: x.real, out: !!x.out, run: true, paused: !x.prep, resumed: true,
+       pace: x.pace, pv: x.pv, tpv: x.tpv, max: x.max, log: x.log || [], tr: x.tr || null, prep: !!x.prep, prepEnd: Infinity};
+  $('result').hidden = true; $('quick').hidden = true; $('backrev').hidden = true; details(false); JH = null; resetView();
+  view('train'); $('sname').textContent = 'Hidden';
+  buttons(); stats(); hud(); draw(); prev = performance.now(); wake(true);
+  cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
+}
+addEventListener('pagehide', saveLive);
 function loop(now){
   if (!G || !G.run) return;
   if (G.prep){ if (now >= G.prepEnd) startNow(); else { prev = now; spd(); raf = requestAnimationFrame(loop); return; } }
@@ -466,6 +493,7 @@ function loop(now){
   prev = now;
   hud(); draw();
   if (G.out || G.k >= G.path.length - 1) return finish();
+  if (Date.now() - liveT > 2000) saveLive();
   raf = requestAnimationFrame(loop);
 }
 
@@ -508,7 +536,7 @@ function analyze(pnl){
 
 function finish(){
   if (G.pos){ G.paused = false; act(0); }
-  G.run = false; wake(false);
+  G.run = false; wake(false); dropLive();
   const pnl = Math.round(G.out ? -G.max : G.real);
   const an = analyze(pnl);
   const d = new Date(G.s.d + 'T12:00:00');
@@ -995,7 +1023,7 @@ $('buy').addEventListener('click', () => act(G && G.pos === -1 ? 0 : 1));
 $('sell').addEventListener('click', () => act(G && G.pos === 1 ? 0 : -1));
 $('flat').addEventListener('click', () => act(0));
 $('skip').addEventListener('click', skip);
-$('pause').addEventListener('click', () => { if (G && G.run){ if (G.prep) return startNow(); G.paused = !G.paused; buttons(); } });
+$('pause').addEventListener('click', () => { if (G && G.run){ if (G.prep) return startNow(); G.paused = !G.paused; buttons(); saveLive(); } });
 document.addEventListener('keydown', e => {
   if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
   if ($('v-train').hidden) return; // keys only drive the Train tab
@@ -1211,7 +1239,7 @@ fetch('sessions.json').then(r => r.json()).then(d => {
   SESS = d;
   const first = d[0].d, last = d[d.length - 1].d;
   $('dsrc').textContent = 'Real NQ futures 1-minute bars (Yahoo Finance), ' + d.length + ' sessions from ' + first + ' to ' + last + ', with new days added daily. Moves inside each bar are estimated from its open, high, low and close, so fills are approximate. 0.25 pt slippage per side, no commissions.';
-  stats(); buttons(); draw();
+  stats(); buttons(); draw(); resumeLive();
 }).catch(() => { $('dsrc').textContent = 'Could not load the session data. Refresh to try again.'; });
 }
 </script>
