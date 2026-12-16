@@ -90,13 +90,18 @@ select,input[type=number]{min-height:44px;border-radius:10px;border:1px solid va
 #buy{background:var(--up);color:#fff;border:0}
 #sell{background:var(--down);color:#fff;border:0}
 .keys{font-size:13px;color:var(--mute);margin:8px 0 0}
+.sizer{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.sizer label{font-size:13px;color:var(--mute);white-space:nowrap}
+.sizer select{flex:1}
+.spd{font-weight:600;color:var(--ink);margin-inline-start:6px}
+.spd.fast{color:var(--mute)}
 details.setup summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
 /* on phones and narrow windows the trade controls dock to the bottom of the screen during a session */
 @media(max-width:900px){
   body.live #tradebox{position:fixed;left:0;right:0;bottom:0;z-index:5;margin:0;border-radius:16px 16px 0 0;padding:12px max(16px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));box-shadow:0 -6px 24px rgba(0,0,0,.25);border-top:1px solid var(--line)}
   body.live #tradebox h2,body.live #tradebox .keys{display:none}
   body.live #tradebox .trade button{min-height:56px;font-size:18px}
-  body.live{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+  body.live{padding-bottom:calc(210px + env(safe-area-inset-bottom))}
 }
 /* result card after each session */
 .quick{background:var(--card);border-radius:12px;padding:16px;margin-top:12px;border:2px solid var(--line)}
@@ -142,7 +147,7 @@ details.setup summary{cursor:pointer;font-weight:600;min-height:44px;display:fle
       <div class="qmood"><span id="jl-mood">How did you feel?</span><div class="chips" role="group" aria-labelledby="jl-mood"></div><p id="jsaved" aria-live="polite"></p></div>
     </div>
     <div class="bar" aria-hidden="true"><i id="prog"></i></div>
-    <div class="barl"><span>Session progress</span><span id="progv">–</span></div>
+    <div class="barl"><span>Session progress <b id="spd" class="spd"></b></span><span id="progv">–</span></div>
     <div class="bar" aria-hidden="true"><i id="risk"></i></div>
     <div class="barl"><span>Max loss used</span><span id="riskv">$0</span></div>
     <p class="keys">On the chart: ▲ long entry · ▼ short entry · ● exit. The dashed line joining them is green for a winner, red for a loser.</p>
@@ -152,13 +157,11 @@ details.setup summary{cursor:pointer;font-weight:600;min-height:44px;display:fle
     <div class="box">
       <button id="start">Deal a random session</button>
       <details class="setup" style="margin-top:8px"><summary>Setup</summary>
-      <div class="field"><label for="size">Size</label>
-        <select id="size"><option value="2">1 MNQ ($2/pt)</option><option value="10" selected>5 MNQ ($10/pt)</option><option value="20">1 NQ ($20/pt)</option></select></div>
       <div class="field"><label for="maxl">Max loss per session ($)</label><input id="maxl" type="number" min="50" step="50" value="1000"></div>
-      <div class="field"><label for="speed">Replay speed</label>
-        <select id="speed"><option value="60" selected>Real time (15 min)</option><option value="30">2× (7.5 min)</option><option value="12">5× (3 min)</option><option value="4">Drill (1 min)</option></select></div>
-      <div class="field"><label for="ff">While you're flat</label>
-        <select id="ff"><option value="0">Same speed</option><option value="10" selected>Fast-forward 10×</option><option value="30">Fast-forward 30×</option></select></div>
+      <div class="field"><label for="speed">Speed while in a trade</label>
+        <select id="speed"><option value="60" selected>Real time (15 min)</option><option value="30">2× (7.5 min)</option><option value="12">5× (3 min)</option><option value="4">Drill, 15× (1 min)</option></select></div>
+      <div class="field"><label for="ff">Speed while flat</label>
+        <select id="ff"><option value="0">Same as in a trade</option><option value="5">5× faster</option><option value="10" selected>10× faster</option><option value="30">30× faster</option></select></div>
       <div class="field"><label for="which">Deal from</label>
         <select id="which"><option value="" selected>Both opens (hidden)</option><option value="Morning">NY open only</option><option value="Evening">Evening open only</option></select></div>
       <p class="keys" style="margin-top:0">Each session is the first 15 minutes after the NY open (9:30) or the evening open (6pm), after 3 hours of lead-in. The date and which open stay hidden until it ends.</p>
@@ -166,13 +169,15 @@ details.setup summary{cursor:pointer;font-weight:600;min-height:44px;display:fle
     </div>
     <div class="box" id="tradebox">
       <h2>Trade</h2>
+      <div class="sizer"><label for="size">Size</label>
+        <select id="size"><option value="2">1 MNQ ($2/pt)</option><option value="4">2 MNQ ($4/pt)</option><option value="6">3 MNQ ($6/pt)</option><option value="10" selected>5 MNQ ($10/pt)</option><option value="20">1 NQ ($20/pt)</option><option value="40">2 NQ ($40/pt)</option></select></div>
       <div class="trade">
         <button id="buy" disabled>Buy</button>
         <button id="sell" disabled>Sell</button>
         <button id="flat" disabled>Flatten</button>
       </div>
       <div class="row" style="margin-top:8px;display:flex;gap:8px"><button id="pause" disabled style="flex:1">Pause</button><button id="skip" disabled style="flex:1">Skip 1 min</button></div>
-      <p class="keys"><span class="kbd">Keys: B buy · S sell · F flatten · P pause · K skip 1 min (only while flat) · Space next session · 1–6 log your state. </span>Buying while short (or selling while long) closes the position.</p>
+      <p class="keys"><span class="kbd">Keys: B buy · S sell · F flatten · P pause · K skip 1 min (only while flat) · [ and ] size down and up · Space next session · 1–6 log your state. </span>Size can change between trades, including mid-session. Buying while short (or selling while long) closes the position.</p>
     </div>
   </aside>
 </main>
@@ -311,8 +316,8 @@ let G = null, raf = 0, prev = 0, EQ = [0];
 const MOODS = ['Calm', 'Confident', 'Hesitant', 'FOMO', 'Revenge', 'Bored'];
 let JH = null; // the log entry the state and note belong to
 
-// a saved trade: [dir, entry bar, entry price, exit bar, exit price, P&L, best open pts, worst open pts, entry tick, exit tick]
-const tradeOf = (t, h) => ({d: t[0], eb: t[1], ep: t[2], xb: t[3], xp: t[4], pnl: t[5], mfe: t[6], mae: t[7], ek: t[8] ?? t[1] * TICKS, xk: t[9] ?? t[3] * TICKS, h});
+// a saved trade: [dir, entry bar, entry price, exit bar, exit price, P&L, best open pts, worst open pts, entry tick, exit tick, $ per point]
+const tradeOf = (t, h) => ({d: t[0], eb: t[1], ep: t[2], xb: t[3], xp: t[4], pnl: t[5], mfe: t[6], mae: t[7], ek: t[8] ?? t[1] * TICKS, xk: t[9] ?? t[3] * TICKS, pv: t[10] || h.pv || 10, h});
 
 function deal(){
   if (!SESS.length || (G && G.run)) return;
@@ -325,8 +330,7 @@ function deal(){
   const path = [];
   for (const b of s.b) for (const p of barPath(b)) path.push(p);
   G = {s, idx, path, k: 0, acc: 0, pos: 0, entry: 0, real: 0, out: false, run: true, paused: false,
-       pv: +$('size').value, max: Math.max(50, +$('maxl').value || 1000), log: [], tr: null,
-       sizeLabel: $('size').selectedOptions[0].textContent.split(' (')[0]};
+       pv: +$('size').value, tpv: +$('size').value, max: Math.max(50, +$('maxl').value || 1000), log: [], tr: null};
   $('result').hidden = true; $('quick').hidden = true; $('backrev').hidden = true; details(false); JH = null;
   view('train');
   $('sname').textContent = 'Hidden';
@@ -350,19 +354,29 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && G && G.run) wake(true);
 });
 const bar = () => Math.floor(G.k / TICKS);
+// seconds of screen time per bar: the chosen speed while in a trade, that many times faster while flat
+const rate = () => { const base = +$('speed').value, ff = +$('ff').value; return G && G.pos || !ff ? base : base / ff; };
+function spd(){
+  const e = $('spd'); if (!G || !G.run){ e.textContent = ''; return; }
+  const x = 60 / rate(), t = x <= 1 ? 'real time' : (x < 10 ? x.toFixed(1).replace(/\.0$/, '') : Math.round(x)) + '×';
+  e.textContent = '· ' + (G.paused ? 'paused' : (G.pos ? 'in a trade, ' : 'flat, ') + t); e.className = 'spd' + (G.pos || G.paused ? '' : ' fast');
+}
+const SIZES = {2: '1 MNQ', 4: '2 MNQ', 6: '3 MNQ', 10: '5 MNQ', 20: '1 NQ', 40: '2 NQ'};
+const sizeName = pv => SIZES[pv] || '$' + pv + '/pt';
 const cur = () => G.path[Math.min(G.k, G.path.length - 1)];
-const equity = () => G.real + (G.pos ? (cur() - G.entry) * G.pos * G.pv : 0);
+const equity = () => G.real + (G.pos ? (cur() - G.entry) * G.pos * G.tpv : 0);
 
 function closeTrade(p, stopped){
   const tr = G.tr;
-  G.real += (p - G.entry) * G.pos * G.pv - SLIP * G.pv; G.pos = 0;
-  if (tr){ tr.xb = bar(); tr.xk = G.k; tr.xp = p; tr.pts = (p - tr.ep) * tr.d; tr.pnl = tr.pts * G.pv - 2 * SLIP * G.pv; tr.stopped = stopped; G.log.push(tr); G.tr = null; }
+  const pv = G.tpv;
+  G.real += (p - G.entry) * G.pos * pv - SLIP * pv; G.pos = 0;
+  if (tr){ tr.xb = bar(); tr.xk = G.k; tr.xp = p; tr.pts = (p - tr.ep) * tr.d; tr.pnl = tr.pts * pv - 2 * SLIP * pv; tr.stopped = stopped; G.log.push(tr); G.tr = null; }
 }
 function act(d){
   if (!G || !G.run || G.out || G.paused) return;
   const p = cur();
   if (G.pos && (d === 0 || d === -G.pos)) closeTrade(p, false);
-  else if (!G.pos && d){ G.pos = d; G.entry = p; G.real -= SLIP * G.pv; G.tr = {d, eb: bar(), ek: G.k, ep: p, mfe: 0, mae: 0}; }
+  else if (!G.pos && d){ G.tpv = +$('size').value; G.pos = d; G.entry = p; G.real -= SLIP * G.tpv; G.tr = {d, eb: bar(), ek: G.k, ep: p, mfe: 0, mae: 0, pv: G.tpv}; }
   buttons(); hud(); draw();
 }
 function skip(){
@@ -374,8 +388,7 @@ function skip(){
 function loop(now){
   if (!G || !G.run) return;
   if (!G.paused){
-    const base = +$('speed').value, ff = +$('ff').value;
-    const per = (G.pos || !ff ? base : Math.min(base, 60 / ff)) / TICKS;
+    const per = rate() / TICKS;
     G.acc += Math.min(0.25, (now - prev) / 1000); // a long gap between frames never fast-forwards the session
     while (G.acc >= per && G.k < G.path.length - 1){
       G.acc -= per; G.k++;
@@ -406,7 +419,8 @@ function analyze(pnl){
     const leak = best - kept > best * 0.6 && best - kept >= 10;
     if (best >= 2) out.push('At their best, your trades were up <b>' + pts(best) + '</b> combined. You kept ' + pts(kept) + (leak ? ', so most of the open profit leaked out before your exits.' : '.'));
     const heat = Math.min(...L.map(t => t.mae));
-    if (heat < 0) out.push('Worst drawdown inside a single trade: <b>' + pts(-heat) + '</b> (' + money(-heat * G.pv) + ').');
+    const hot = L.reduce((a, t) => t.mae * t.pv < a.mae * a.pv ? t : a, L[0]);
+    if (heat < 0) out.push('Worst drawdown inside a single trade: <b>' + pts(-hot.mae) + '</b> (' + money(-hot.mae * hot.pv) + ').');
     let slow = false;
     if (wins.length && losses.length){
       const hw = wins.reduce((a, t) => a + t.xk - t.ek, 0) / wins.length, hl = losses.reduce((a, t) => a + t.xk - t.ek, 0) / losses.length;
@@ -416,7 +430,9 @@ function analyze(pnl){
     let rev = 0; for (let k = 1; k < L.length; k++) if (L[k - 1].pnl < 0 && L[k].ek - L[k - 1].xk <= 120) rev++;
     if (rev) out.push('<b>' + rev + ' re-entr' + (rev > 1 ? 'ies' : 'y') + '</b> within 2 minutes of a losing exit. Fast re-entries after a loss are often tilt.');
     out.push('First entry came ' + dur(L[0].ek) + ' into the session.');
-    if (L.length >= 8) out.push('Slippage alone cost ' + money(L.length * 2 * SLIP * G.pv) + ' over ' + L.length + ' trades.');
+    if (L.length >= 8) out.push('Slippage alone cost ' + money(L.reduce((a, t) => a + 2 * SLIP * t.pv, 0)) + ' over ' + L.length + ' trades.');
+    const used = [...new Set(L.map(t => t.pv))];
+    if (used.length > 1){ const big = L.filter(t => t.pv === Math.max(...used)), bs = big.reduce((a, t) => a + t.pnl, 0); out.push('You changed size during the session. Your ' + sizeName(Math.max(...used)) + ' trades made <b>' + sgn(bs) + money(bs) + '</b>.'); }
     if (G.out) out.push('Max loss ended your session ' + (b.length - 1 - L[L.length - 1].xb) + ' minutes early.');
     take = G.out ? 'Max loss hit' : rev ? 'Re-entered after a loss' : leak ? 'Gave back open profit' : slow ? 'Held losers too long' : pnl > 0 ? 'Clean session' : 'Small loss, controlled';
   }
@@ -430,8 +446,10 @@ function finish(){
   const an = analyze(pnl);
   const d = new Date(G.s.d + 'T12:00:00');
   const when = d.toLocaleDateString([], {weekday: 'short', month: 'short', day: 'numeric'});
-  const rec = {key: newKey(), ts: Date.now(), id: G.s.d + '|' + G.s.k, i: G.idx, k: G.s.k, when, size: G.sizeLabel, pv: G.pv, mx: G.max, pnl, n: G.log.length, type: an.type, dir: an.dir, take: an.take, out: G.out, a: an.html,
-    t: G.log.map(t => [t.d, t.eb, t.ep, t.xb, t.xp, Math.round(t.pnl), t.mfe, t.mae, t.ek, t.xk]), j: {}};
+  const used = [...new Set(G.log.map(t => t.pv))].sort((a, b) => a - b);
+  const size = !used.length ? sizeName(+$('size').value) : used.length === 1 ? sizeName(used[0]) : sizeName(used[0]) + ' to ' + sizeName(used[used.length - 1]);
+  const rec = {key: newKey(), ts: Date.now(), id: G.s.d + '|' + G.s.k, i: G.idx, k: G.s.k, when, size, pv: used.length ? used[used.length - 1] : +$('size').value, mx: G.max, pnl, n: G.log.length, type: an.type, dir: an.dir, take: an.take, out: G.out, a: an.html,
+    t: G.log.map(t => [t.d, t.eb, t.ep, t.xb, t.xp, Math.round(t.pnl), t.mfe, t.mae, t.ek, t.xk, t.pv]), j: {}};
   S.hist.unshift(rec);
   S.hist = S.hist.slice(0, 1000); save();
   $('sname').textContent = G.s.k === 'Morning' ? 'NY open' : 'Evening open';
@@ -468,7 +486,7 @@ function review(h){
   if (!s){ $('analysis').insertAdjacentHTML('beforeend', '<li>This session is no longer in the data set, so its chart can\'t be shown.</li>'); return; }
   const path = []; for (const b of s.b) for (const p of barPath(b)) path.push(p);
   G = {s, idx: SESS.indexOf(s), path, k: path.length - 1, acc: 0, pos: 0, entry: 0, real: h.pnl, out: !!h.out, run: false, paused: false,
-       pv: h.pv, max: h.mx || 1000, tr: null, sizeLabel: h.size, log: (h.t || []).map(t => tradeOf(t, h))};
+       pv: h.pv, tpv: h.pv, max: h.mx || 1000, tr: null, log: (h.t || []).map(t => tradeOf(t, h))};
   $('sname').textContent = 'Review';
   buttons(); hud(); draw();
   scrollTo({top: 0, behavior: 'smooth'});
@@ -495,7 +513,9 @@ function buttons(){
   $('pause').disabled = !live;
   $('skip').disabled = !live || !!G.pos || G.paused || G.out;
   $('pause').textContent = live && G.paused ? 'Resume' : 'Pause';
-  for (const id of ['size', 'maxl']) $(id).disabled = !!live;
+  $('maxl').disabled = !!live;
+  $('size').disabled = !!(live && G.pos);
+  spd();
 }
 function hud(){
   if (!G) return;
@@ -530,6 +550,7 @@ const BK = [
   ['Entry time', t => t.ek < 180 ? 'First 3 min' : t.ek < 360 ? 'Minutes 3–6' : t.ek < 600 ? 'Minutes 6–10' : 'Minutes 10–15', ['First 3 min', 'Minutes 3–6', 'Minutes 6–10', 'Minutes 10–15']],
   ['Hold time', t => { const s = t.xk - t.ek; return s < 30 ? 'Under 30s' : s < 120 ? '30s–2 min' : s < 300 ? '2–5 min' : '5 min or more'; }, ['Under 30s', '30s–2 min', '2–5 min', '5 min or more']],
   ['After a loss', t => t.re ? 'Within 2 min of a losing exit' : 'Other entries', ['Within 2 min of a losing exit', 'Other entries']],
+  ['Size', t => sizeName(t.pv), Object.values(SIZES)],
   ['State', t => (t.h.j && t.h.j.mood) || null, MOODS]
 ];
 function allTrades(){
@@ -550,6 +571,7 @@ const ACT = {
   'Side': k => 'Only take ' + k.toLowerCase() + 's when the session is clearly moving that way.',
   'Session direction': k => k === 'Against the session' ? 'Stop fading the move. Trade with the direction the session is going.' : 'Your with-the-move entries are losing. Wait for a pullback before joining.',
   'Entry time': k => 'Stay flat during ' + k.toLowerCase() + ' of the session.',
+  'Size': k => 'Stop trading ' + k + ' for now. Drop back to the size that works for you.',
   'State': k => 'When you feel ' + k + ', sit the session out or trade 1 MNQ.'
 };
 function coach(T, H, lo){
@@ -579,7 +601,7 @@ function coach(T, H, lo){
   // open profit kept
   const M = T.filter(t => t.mfe != null && t.mfe > 0);
   if (M.length >= min){
-    const best = M.reduce((s, t) => s + t.mfe * t.h.pv, 0), kept = M.reduce((s, t) => s + Math.max(0, Math.min((t.xp - t.ep) * t.d, t.mfe)) * t.h.pv, 0), r = kept / best;
+    const best = M.reduce((s, t) => s + t.mfe * t.pv, 0), kept = M.reduce((s, t) => s + Math.max(0, Math.min((t.xp - t.ep) * t.d, t.mfe)) * t.pv, 0), r = kept / best;
     vals.keep = {v: r, up: true, txt: pct(r) + ' of open profit kept'};
     if (r < 0.4) items.push({key: 'keep', bad: 1, impact: (best - kept) * 0.3, title: 'Giving back open profit',
       why: 'Your trades were up ' + money(best) + ' at their best and you kept ' + money(kept) + ' (' + pct(r) + ').',
@@ -837,7 +859,7 @@ function draw(){
   }
   if (G.pos && G.run){
     hline(G.entry, G.pos > 0 ? up : dn, 'Entry');
-    const stopP = G.entry - (G.max + G.real) / G.pv * G.pos;
+    const stopP = G.entry - (G.max + G.real) / G.tpv * G.pos;
     if (stopP > lo && stopP < hi) hline(stopP, dn, 'Max loss', true);
   }
   const p = cur();
@@ -874,6 +896,7 @@ document.addEventListener('keydown', e => {
   else if (k === 'b') $('buy').click(); else if (k === 's') $('sell').click(); else if (k === 'f') $('flat').click();
   else if (k === 'p') $('pause').click();
   else if (k === 'k') skip();
+  else if (k === '[' || k === ']'){ const z = $('size'); if (!z.disabled){ z.selectedIndex = Math.max(0, Math.min(z.options.length - 1, z.selectedIndex + (k === ']' ? 1 : -1))); z.dispatchEvent(new Event('change')); } }
   else if (k === ' ' && !(G && G.run)){ e.preventDefault(); deal(); }
 });
 $('reset').addEventListener('click', () => { $('confirm').hidden = false; });
@@ -901,6 +924,7 @@ for (const id of ['size', 'maxl', 'speed', 'ff', 'which']){
   $(id).addEventListener('change', () => { try { localStorage.setItem('st-' + id, $(id).value); } catch (e) {} });
 }
 $('which').addEventListener('change', stats);
+for (const id of ['speed', 'ff']) $(id).addEventListener('change', spd);
 
 // ---------- backup: export and import ----------
 function stamp(){ const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -922,7 +946,7 @@ const num = v => typeof v === 'number' && isFinite(v) ? v : undefined, str = v =
 function cleanRec(h){
   const r = {key: str(h.key), ts: num(h.ts), id: str(h.id), i: num(h.i), k: h.k, when: str(h.when) || '', size: str(h.size) || '', pv: num(h.pv) || 10, mx: num(h.mx),
     pnl: num(h.pnl), n: num(h.n) || 0, type: h.type === 'Trend' ? 'Trend' : 'Chop', dir: num(h.dir), take: str(h.take) || '', out: h.out === true, a: str(h.a)};
-  if (Array.isArray(h.t)) r.t = h.t.filter(t => Array.isArray(t) && t.length >= 6 && t.slice(0, 6).every(x => num(x) !== undefined)).map(t => t.slice(0, 10).map(x => num(x) ?? null));
+  if (Array.isArray(h.t)) r.t = h.t.filter(t => Array.isArray(t) && t.length >= 6 && t.slice(0, 6).every(x => num(x) !== undefined)).map(t => t.slice(0, 11).map(x => num(x) ?? null));
   const j = h.j && typeof h.j === 'object' ? h.j : {};
   r.j = {mood: MOODS.includes(j.mood) ? j.mood : '', note: str(j.note) || ''};
   return r;
