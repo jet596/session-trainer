@@ -1,7 +1,7 @@
 // Offline support. Online, every file comes from the network (revalidated, so a new version shows on the next
 // open) and the copy is kept for offline use; offline, the kept copy is served.
 // Bump VERSION when the app changes: the version label in the app's footer shows which one is running.
-const VERSION = 'trainer-v9';
+const VERSION = 'trainer-v10';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'].concat(['sessions.json']);
 
 self.addEventListener('install', e => {

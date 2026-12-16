@@ -141,6 +141,27 @@ details.setup summary{cursor:pointer;font-weight:600;min-height:44px;display:fle
 #analysis li{margin:6px 0}
 #jnote{width:100%;min-height:72px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;padding:10px 12px;font:16px/1.5 Inter,system-ui,sans-serif;resize:vertical}
 </style>
+<style>
+/* immersive chart: it takes the screen, edge to edge, with no card around it */
+.wrap.game{max-width:none;gap:16px;padding-block:12px}
+#chart{background:transparent;border-radius:0;height:clamp(380px,calc(100dvh - 215px),1400px)}
+.hud{margin-bottom:6px}
+.hud div{padding:6px 12px}
+.hud b{font-size:20px}
+@media(max-width:900px){
+  #chart{height:clamp(300px,calc(100dvh - 300px),900px)}
+  body.live #chart{height:clamp(260px,calc(100dvh - 390px - env(safe-area-inset-bottom)),900px)}
+}
+@media(max-width:600px){
+  .wrap.game{padding-block:6px}
+  .chartwrap{margin-inline:-16px}
+  .hud{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-bottom:2px}
+  .hud div{padding:4px 8px;background:none}
+  .hud small{font-size:11px}
+  .hud b{font-size:15px}
+  .zoom{right:74px}
+}
+</style>
 <div id="v-train">
 <div id="install" class="wrap inst" hidden><p><b>Use it as an app.</b> <span id="inst-t"></span></p><div class="inst-b"><button id="inst-go" hidden>Install</button><button id="inst-x">Not now</button></div></div>
 <main class="wrap game">
@@ -858,7 +879,7 @@ function draw(){
   const right = 70, volH = Math.min(70, h * 0.15);
   // live: as much lead-in as fits; after the session or in review: zoom to the session plus 30 min of lead-in.
   // Once the trader zooms or drags, VW holds the width (bars) and how far back from the newest bar the view ends.
-  const auto = G.run ? Math.max(60, Math.min(all.length, Math.floor((w - right - 8) / 4))) : Math.min(all.length, G.s.b.length + 30);
+  const auto = G.run ? Math.max(60, Math.min(all.length, Math.floor((w - right - 8) / 8))) : Math.min(all.length, G.s.b.length + 30);
   const n = Math.max(15, Math.min(all.length, Math.round(VW.n || auto)));
   VW.off = Math.max(0, Math.min(all.length - n, VW.off)); VW.len = all.length; VW.cur = n;
   const start = all.length - VW.off - n, vis = all.slice(start, start + n);
@@ -880,7 +901,7 @@ function draw(){
   cx.globalAlpha = 1;
   // session start marker
   const si = vis.findIndex(v => !v.ctx);
-  if (si > 0){ const x = 4 + si * cw; cx.strokeStyle = mute; cx.setLineDash([4, 4]); cx.beginPath(); cx.moveTo(x, 0); cx.lineTo(x, h); cx.stroke(); cx.setLineDash([]); cx.fillText('Session start', x + 4, 14); }
+  if (si > 0){ const x = 4 + si * cw; cx.strokeStyle = mute; cx.setLineDash([4, 4]); cx.beginPath(); cx.moveTo(x, 0); cx.lineTo(x, h); cx.stroke(); cx.setLineDash([]); const tw = cx.measureText('Session start').width; cx.fillText('Session start', x + 4 + tw > w - right - 4 ? x - 4 - tw : x + 4, 14); }
   vis.forEach((v, k) => {
     const [o, hh, ll, c, vol] = v.x, x = 4 + k * cw + cw / 2, isUp = c >= o;
     cx.strokeStyle = cx.fillStyle = isUp ? up : dn;
@@ -893,7 +914,7 @@ function draw(){
   });
   cx.globalAlpha = 1;
   // trade markers: ▲/▼ at entry, ● at exit, dashed line coloured by result
-  const base = G.s.c.length - start, bg = getComputedStyle(cv).backgroundColor;
+  const base = G.s.c.length - start, bg = cs.backgroundColor;
   cx.save(); cx.beginPath(); cx.rect(0, 0, w - right, h); cx.clip();
   const xAt = b => 4 + (base + b) * cw + cw / 2;
   const TR = G.tr ? G.log.concat([Object.assign({open: true}, G.tr)]) : G.log;
